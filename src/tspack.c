@@ -328,6 +328,20 @@ void tsp_seek_in(struct Tsp *T)
     T->prime = T->pid[1] != 0x1FFF ? P_SOUND : P_ON;
 }
 
+/* ---- the card's own reading, or this (tspack.h) */
+const char *tsp_card_why(UWORD vpid, UWORD apid, BOOL ac3, UWORD cvpid, UWORD capid)
+{
+    if (vpid == 0x1FFF || vpid != cvpid)
+        return "its video is not its first program's first MPEG video";
+    if (apid == 0x1FFF)
+        return NULL;                /* no sound: the card is given none, and drops its own */
+    if (ac3)
+        return "its sound is AC3 (the card reads MPEG audio only from a transport stream)";
+    if (apid != capid)
+        return "its sound is not its first program's first MPEG audio";
+    return NULL;
+}
+
 /* ---- the one the playback process has (tspack.h's first three) */
 void tsp_begin(UBYTE size, UWORD vpid, UWORD apid, BOOL ac3, BOOL mpeg2)
 {
