@@ -178,7 +178,7 @@ build/cpucheck.o: src/cpucheck.c
 # fetch, about 600 KB), into build/zz9k-sdk, kept by make clean. To move to
 # a newer SDK, change ZZ9K_SDK_COMMIT (the next build fetches it).
 ZZ9K_SDK_REPO   = https://github.com/BlitterStudio/zz9000-firmware.git
-ZZ9K_SDK_COMMIT = 6de721a01349756211133aaffc6679b1d1596c51
+ZZ9K_SDK_COMMIT = 3c49226ead4045fb782f22fa93cf07afddcd8175
 ZZ9K_SDK        = build/zz9k-sdk
 ZZ9K_SDK_STAMP  = $(ZZ9K_SDK)/.fetched-$(ZZ9K_SDK_COMMIT)
 ZZ9K_CFLAGS = -I$(ZZ9K_SDK)/sdk/amiga/include -I$(ZZ9K_SDK)/sdk/include -I$(ZZ9K_SDK)/sdk/host/include \
