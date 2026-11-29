@@ -845,14 +845,17 @@ static int main_call(ZZ9KRequest *rq, UWORD op, struct ZzMain *r)
     return ZZ9K_STATUS_OK;
 }
 
-int zz_begin(ULONG w, ULONG h, BOOL mpeg2, int audio, const struct ZzBuf *pcm, struct ZzMain *r)
+BOOL zz_ts_no;
+
+int zz_begin(ULONG w, ULONG h, BOOL mpeg2, BOOL ts, int audio, const struct ZzBuf *pcm,
+             struct ZzMain *r)
 {
     ZZ9KMediaSessionBeginDesc d;
     ZZ9KRequest rq;
     int s;
     memset(&d, 0, sizeof(d));
     d.video_codec = mpeg2 ? ZZ9K_VIDEO_CODEC_MPEG2 : ZZ9K_VIDEO_CODEC_MPEG1;
-    d.container = ZZ9K_VIDEO_CONTAINER_MPEG_PS;
+    d.container = ts ? ZZ9K_VIDEO_CONTAINER_MPEG_TS : ZZ9K_VIDEO_CONTAINER_MPEG_PS;
     d.width = w;
     d.height = h;
     d.output_format = ZZ9K_VIDEO_OUTPUT_DIRECT_OVERLAY;

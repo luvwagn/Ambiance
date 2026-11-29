@@ -36,4 +36,13 @@ void tsp_counts_in(struct Tsp *t, ULONG *resyncs, ULONG *packets, ULONG *before_
  * packet on (its decoder has a sequence header already: from its start) */
 void tsp_seek_in(struct Tsp *t);
 
+/* Would the ZZ9000's own reading of the transport stream (its firmware's
+ * container 3) play what tsp_pack would give it? The card follows the
+ * first program of the PAT: that program's first MPEG video (stream type
+ * 01, 02) and its first MPEG audio (03, 04), and takes no other sound.
+ * vpid, apid: the video and sound Ambiance plays (apid 0x1FFF none), ac3
+ * the sound is AC3; cvpid, capid: the card's own choice of each, from the
+ * same program's PMT (0x1FFF none). NULL if it would, else why not. */
+const char *tsp_card_why(UWORD vpid, UWORD apid, BOOL ac3, UWORD cvpid, UWORD capid);
+
 #endif

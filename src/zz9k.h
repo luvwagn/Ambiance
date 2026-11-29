@@ -16,6 +16,8 @@ typedef unsigned long long ZzU64;
 
 #define ZZ_OK   0
 #define ZZ_BUSY 2               /* (a write the card has no room for yet) */
+#define ZZ_UNSUPPORTED 3
+#define ZZ_BAD_REQUEST 4
 #define ZZ_NO_PTS 0xFFFFFFFFFFFFFFFFULL
 
 /* A media session's result flags (the SDK's ZZ9K_MEDIA_SESSION_RESULT_*) */
@@ -75,8 +77,14 @@ void zz_free(struct ZzBuf *b);
 LONG zz_read(BPTR fh, struct ZzBuf *b, ULONG len);  /* a file into it, through fast RAM */
 void zz_fresh(const struct ZzBuf *b);   /* before the 68k reads what the card wrote into it */
 enum { ZZ_AUDIO_NONE = 0, ZZ_AUDIO_MP2 = 1, ZZ_AUDIO_AC3 = 3 };   /* (the SDK's numbers) */
-int zz_begin(ULONG w, ULONG h, BOOL mpeg2, int audio, const struct ZzBuf *pcm,
+/* ts: a transport stream read by the card itself (container 3, firmware
+ * from November 2026, BlitterStudio/zz9000-firmware#308); else a Program
+ * Stream. Older firmware refuses it at Begin (UNSUPPORTED). */
+int zz_begin(ULONG w, ULONG h, BOOL mpeg2, BOOL ts, int audio, const struct ZzBuf *pcm,
              struct ZzMain *r);
+/* The card's firmware refused a transport stream once this run: each is
+ * packed as a Program Stream (tspack.c) since (stream.c) */
+extern BOOL zz_ts_no;
 int zz_write(ULONG session, const struct ZzBuf *in, ULONG off, ULONG len, BOOL eof,
              struct ZzMain *r);
 int zz_cmd(int op, ULONG session, ULONG flags, struct ZzMain *r);

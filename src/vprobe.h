@@ -29,6 +29,8 @@ struct VProbe {
     UBYTE ts_vtype, ts_atype;   /* its video's and sound's stream types (PMT) */
     UWORD ts_vpid, ts_apid;     /* their packets' PIDs (0x1FFF none) */
     UWORD ts_ppid;              /* a private stream (type 06): its sound told by its packets */
+    UWORD ts_cvpid, ts_capid;   /* the ZZ9000's own choice when it reads the stream itself:
+                                 * the PMT's first MPEG video (01, 02) and audio (03, 04) */
     ULONG ts_first;             /* its first packet's offset in the file */
     const char *a_other;        /* sound there the card does not play ("AAC"), NULL none */
     BOOL sw;                    /* to be decoded by the CPU (mpegv.library): video_check's choice */

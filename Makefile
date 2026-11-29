@@ -178,7 +178,7 @@ build/cpucheck.o: src/cpucheck.c
 # fetch, about 600 KB), into build/zz9k-sdk, kept by make clean. To move to
 # a newer SDK, change ZZ9K_SDK_COMMIT (the next build fetches it).
 ZZ9K_SDK_REPO   = https://github.com/BlitterStudio/zz9000-firmware.git
-ZZ9K_SDK_COMMIT = 6de721a01349756211133aaffc6679b1d1596c51
+ZZ9K_SDK_COMMIT = 3c49226ead4045fb782f22fa93cf07afddcd8175
 ZZ9K_SDK        = build/zz9k-sdk
 ZZ9K_SDK_STAMP  = $(ZZ9K_SDK)/.fetched-$(ZZ9K_SDK_COMMIT)
 ZZ9K_CFLAGS = -I$(ZZ9K_SDK)/sdk/amiga/include -I$(ZZ9K_SDK)/sdk/include -I$(ZZ9K_SDK)/sdk/host/include \
@@ -423,7 +423,7 @@ build/ambbench: tools/ambbench/ambbench.c tools/zzprobe/stackcall.h build/c2p68k
 		-Iextras/mpegv/include -s -o $@ $< src/ham8.c build/c2p68k.o build/pens68k.o build/ham8_68k.o -lamiga
 ambbench: build/ambbench
 
-test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-dvd test-ac3 test-mpga test-mpegv
+test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
 	@rm -rf build/vt && mkdir -p build/vt
@@ -601,6 +601,22 @@ test-tspack: build/tspack/tspack_host
 		&& grep -q "tspack tests passed" build/test-tspack.txt \
 		&& echo "  CHECK transport streams packed as Program Streams, two at once (host, against ffmpeg) ok" \
 		|| (cat build/test-tspack.txt; exit 1)
+# a transport stream read by the card itself (container 3) or packed by
+# tspack.c (tsp_card_why), on the host: its rules, then streams made by
+# ffmpeg probed by vprobe.c (stand-in dos and exec: tests/vprobe)
+build/tscard/tscard_host: tests/tscard_host.c src/vprobe.c src/vprobe.h src/tspack.c src/tspack.h \
+		tests/vprobe/proto/exec.h tests/vprobe/proto/dos.h tests/host/exec/types.h
+	@mkdir -p build/tscard
+	@$(HOSTCC) -O2 -Wall -Itests/vprobe -Itests/host -Isrc -o $@ tests/tscard_host.c src/tspack.c
+test-tscard: build/tscard/tscard_host
+	@if ! command -v ffmpeg >/dev/null 2>&1; then \
+		build/tscard/tscard_host > build/test-tscard.txt 2>&1 \
+		&& echo "  CHECK transport streams: the card's own reading or packed (host, its rules; no ffmpeg here) ok" \
+		|| (cat build/test-tscard.txt; exit 1); exit 0; fi; \
+	sh tests/tscard_test.sh build/tscard $(abspath build/tscard/tscard_host) > build/test-tscard.txt 2>&1 \
+		&& test "$$(grep -c 'tscard tests passed' build/test-tscard.txt)" = 2 \
+		&& echo "  CHECK transport streams: the card's own reading or packed (host, against ffmpeg's) ok" \
+		|| (cat build/test-tscard.txt; exit 1)
 # a DVD image's reading past 2 GB and what one holds (src/dvdiso.c), on the
 # host: the 64-bit packet as UAE's file system reads it, the test image
 build/dvd/dvdiso_host: tests/dvdiso_host.c src/dvdiso.c src/dvdiso.h tests/host/exec/types.h

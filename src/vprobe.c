@@ -189,6 +189,10 @@ static void ts_pmt(const UBYTE *p, LONG n, struct VProbe *v)
         for (d = j + 5; t == 0x06 && d + 2 <= j + 5 + el && d + 2 <= end; d += 2 + p[d + 1])
             if (p[d] == 0x6A || p[d] == 0x81)
                 ac3 = TRUE;                 /* DVB's (or ATSC's) AC3 descriptor */
+        if (v->ts_cvpid == 0x1FFF && (t == 0x01 || t == 0x02))
+            v->ts_cvpid = pid;              /* (the card's choice: tsp_card_same) */
+        if (v->ts_capid == 0x1FFF && (t == 0x03 || t == 0x04))
+            v->ts_capid = pid;
         if (!v->ts_vtype && (t == 0x01 || t == 0x02 || t == 0x1B || t == 0x24 || t == 0x10)) {
             v->ts_vtype = t;
             v->ts_vpid = pid;
@@ -288,7 +292,7 @@ BOOL vprobe(const char *path, struct VProbe *v, ULONG span)
         Close(fh);
         return FALSE;
     }
-    v->ts_apid = v->ts_vpid = v->ts_ppid = 0x1FFF;
+    v->ts_apid = v->ts_vpid = v->ts_ppid = v->ts_cvpid = v->ts_capid = 0x1FFF;
     n = Read(fh, buf, (LONG)span);
     if (n > 0 && ts_size(buf, n, &v->ts_first, &v->ts))
         tb = AllocVec(span + 4096, MEMF_ANY);
@@ -366,7 +370,7 @@ BOOL vprobe_mem(const UBYTE *buf, LONG n, struct VProbe *v)
     unsigned long long lo0 = 0, hi0 = 0;
     BOOL have0 = FALSE;
     memset(v, 0, sizeof(*v));
-    v->ts_apid = v->ts_vpid = v->ts_ppid = 0x1FFF;
+    v->ts_apid = v->ts_vpid = v->ts_ppid = v->ts_cvpid = v->ts_capid = 0x1FFF;
     if (n > 0)
         scan(buf, n, v, TRUE, &lo0, &hi0, &have0);
     if (v->w && v->h)

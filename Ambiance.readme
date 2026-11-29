@@ -169,11 +169,14 @@ Videos
   display, on a screen in Workbench's own mode (no mode switch), and
   back.
 - MPEG video on a ZZ9000: .mpg, .mpeg, .vob and transport streams
-  (.ts, .m2ts), MPEG-1 or MPEG-2, decoded by the card and shown on its
-  overlay, its sound (MPEG audio or AC-3) played as music is. Without
-  one, MPEG-1 and MPEG-2 are decoded by the CPU (Libs/mpegv.library,
-  also on Aminet for other programs). On an AGA screen a file is shown
-  in a palette of its own colours and a stream in HAM8
+  (.ts, .m2t, .mts, .m2ts), MPEG-1 or MPEG-2, decoded by the card and
+  shown on its overlay, its sound (MPEG audio or AC-3) played as music
+  is. Firmware from late November 2026 reads a transport stream itself
+  when its sound is MPEG audio or none; otherwise Ambiance repacks it as
+  it plays (ENV:Ambiance/VideoTS=repack: always). Without a ZZ9000,
+  MPEG-1 and MPEG-2 are decoded by the CPU (Libs/mpegv.library, also on
+  Aminet for other programs). On an AGA screen a file is shown in a
+  palette of its own colours and a stream in HAM8
   (ENV:Ambiance/VideoAGA: ham8, ham8hi or pens).
 - DVDs: while a DVD-Video disc is in a drive, its volume is at the top
   of Videos with a disc beside it. Fire plays its film, or its
