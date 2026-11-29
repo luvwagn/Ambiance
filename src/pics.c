@@ -29,7 +29,7 @@ static const struct { const char *ext, *tag; } exts[] = {
     { "jpe", "JPEG" }, { "bmp", "BMP" }, { "pcx", "PCX" }, { "tga", "TGA" },
     { "anim", "ANIM" }, { "anm", "ANIM" },
     { "mpg", "MPEG" }, { "mpeg", "MPEG" }, { "vob", "MPEG" },   /* (played by a ZZ9000) */
-    { "ts", "MPEG" }, { "m2ts", "MPEG" }, { "mts", "MPEG" },   /* (transport streams: repacked) */
+    { "ts", "MPEG" }, { "m2t", "MPEG" }, { "m2ts", "MPEG" }, { "mts", "MPEG" },  /* (transport streams) */
     { "iso", "DVD" },                       /* (a DVD's image: not looked in here, dvdplay.c) */
 };
 

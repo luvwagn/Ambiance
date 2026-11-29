@@ -382,7 +382,7 @@ static UBYTE *mt_pick(BPTR fh, ULONG type, const struct MtTs *ts, ULONG size, st
 /* A video file's name (its picture is ours to find, never a datatype's) */
 BOOL mpeg_thumb_wants(const char *path)
 {
-    static const char *const ext[] = { "mpg", "mpeg", "vob", "m1v", "m2v", "mpv", "ts", "m2ts", "mts" };
+    static const char *const ext[] = { "mpg", "mpeg", "vob", "m1v", "m2v", "mpv", "ts", "m2t", "m2ts", "mts" };
     const char *dot = strrchr(path, '.');
     ULONG i;
     if (!dot || strchr(dot, '/') || strchr(dot, ':'))
