@@ -53,6 +53,7 @@
 #include <hardware/intbits.h>
 #include <dos/dostags.h>
 #include <dos/dosextens.h>
+#include <dos/var.h>
 #include <utility/hooks.h>
 #include <devices/ahi.h>
 #include <libraries/mhi.h>
@@ -533,6 +534,8 @@ static struct {
     UBYTE v_ts;                     /* a transport stream (its packet size): packed as it goes */
     UWORD v_vpid, v_apid;
     ULONG v_tsfirst;
+    const char *v_tswhy;            /* why the card should not read it itself (tsp_card_why), NULL
+                                     * it may */
     volatile BOOL v_hidden;         /* its overlay down: pictures let go on time, unseen */
     volatile ULONG v_ms;            /* where it is: the last picture's time from the first's */
     UWORD v_w, v_h;
@@ -547,6 +550,7 @@ static struct {                     /* st_start_video's */
     ULONG hz, akbps, bps;
     UWORD w, h, vpid, apid;
     ULONG tsfirst;
+    const char *tswhy;
 } vid_next;
 
 static BOOL use_ahi;                /* Settings > Sound: AHI (st_use_ahi) */
@@ -2607,6 +2611,7 @@ static BOOL v_seek(struct ZzBuf *in, ULONG *pend)
                        : st.v_tsfirst;
         FreeVec(b);
         *pend = 0;
+        v_from_back = FALSE;                /* (from an I picture: not a pack before it) */
         if (Seek(st.fh, (LONG)at, OFFSET_BEGINNING) < 0) {
             fail(_("The file could not be read"));
             return FALSE;
@@ -4596,7 +4601,20 @@ out:
     v_tport = NULL;
 }
 
-static void video_run(void)
+/* A transport stream the card reads itself (container 3): what it is
+ * given before its first picture at most, else it is packed as it goes
+ * after all (a stream the card's reading finds nothing in) */
+#define V_TS_NOPIC (4UL * 1024 * 1024)
+enum { V_PLAYED, V_REPACK };
+static int ts_refused;                      /* the card's Begin's status, refused for a transport stream */
+static char ts_bad[256];                    /* the film whose own reading by the card came to nothing */
+static BOOL ts_said;                        /* (the card's taking them logged once) */
+
+/* One go at a video on the card: card, a transport stream given to it as
+ * it is (it reads it itself). V_REPACK: that came to nothing before its
+ * first picture (refused, or no picture from it): nothing shown, nothing
+ * failed, to be packed as it goes from the same place (video_run). */
+static int video_go(BOOL card)
 {
     struct ZzBuf in, pcm;
     struct ZzMain r, held;
@@ -4605,7 +4623,9 @@ static void video_run(void)
     ULONG f0 = st.f_out, t0 = 0, held_at = 0, run = 0, skip = 0, period = 3600, hold, drop, starved_at = 0;
     ULONG pcm_peak = 0, pcm_frames = 0;    /* (the log: what its sound held) */
     ZzU64 ack = 0, origin = ZZ_NO_PTS, pts0 = 0;
-    ULONG busy_run = 0;
+    ULONG busy_run = 0, fed = 0;
+    int ret = V_PLAYED;
+    BOOL pictured = FALSE;                  /* (a picture from it: the card's reading works) */
     BOOL held_now = FALSE, in_eof = FALSE, eof_sent = FALSE, done = FALSE, on = FALSE;
     BOOL out_paused = FALSE, sound = st.v_mp2, said_audio = FALSE, sys_seen = FALSE;
     BOOL csound = FALSE;                    /* its AC3 decoded by the CPU (the card given none) */
@@ -4618,7 +4638,7 @@ static void video_run(void)
     st.v_shown = st.v_dropped = 0;
     es_bytes = 0;
     es_ended = FALSE;
-    if (st.v_ts)
+    if (st.v_ts && !card)
         tsp_begin(st.v_ts, st.v_vpid, st.v_apid, st.v_ac3, st.v_mpeg2);
     if ((v_tport = CreateMsgPort()) &&
         (v_treq = (struct timerequest *)CreateIORequest(v_tport, sizeof(struct timerequest))) &&
@@ -4650,11 +4670,20 @@ static void video_run(void)
         for (k = 0; k < 25; k++) {
             if (k)
                 Delay(2);
-            if ((s = zz_begin(st.v_w, st.v_h, st.v_mpeg2,
+            if ((s = zz_begin(st.v_w, st.v_h, st.v_mpeg2, card,
                               !sound ? ZZ_AUDIO_NONE : st.v_ac3 ? ZZ_AUDIO_AC3 : ZZ_AUDIO_MP2,
                               sound ? &pcm : NULL, &r)) != ZZ_BUSY)
                 break;
         }
+    }
+    if (s != ZZ_OK && card) {
+        /* (firmware before container 3: UNSUPPORTED) */
+        sprintf(m, "the card would not read the transport stream itself (%s): packed as it goes",
+                zz_name(s));
+        amb_log("video", m);
+        ts_refused = s;
+        ret = V_REPACK;
+        goto out;
     }
     if (s != ZZ_OK) {
         sprintf(m, "The ZZ9000 would not play it (%s)", zz_name(s));
@@ -4662,12 +4691,27 @@ static void video_run(void)
         goto out;
     }
     session = r.session;
+    if (st.v_ts && !card && (ts_refused == ZZ_UNSUPPORTED || ts_refused == ZZ_BAD_REQUEST) &&
+        !zz_ts_no) {
+        /* refused as a transport stream, taken packed: its firmware's way
+         * for the rest of the run (firmware before container 3 says
+         * UNSUPPORTED; no memory, say, is this time's only) */
+        zz_ts_no = TRUE;
+        sprintf(m, "Transport Streams by the card: no (firmware refused, %s), repacking",
+                zz_name(ts_refused));
+        amb_log("zz9k", m);
+    }
+    if (card && !ts_said) {
+        ts_said = TRUE;
+        amb_log("zz9k", "Transport Streams by the card: yes (container 3 taken)");
+    }
     sprintf(m, "%s: %ld x %ld %s on the ZZ9000, %s%s; session %lu", log_name(), (long)st.v_w,
             (long)st.v_h, st.v_mpeg2 ? "MPEG-2" : "MPEG-1",
             csound ? "its sound (AC3) by the CPU"
             : !sound ? "no sound" : st.v_ac3 ? "its sound (AC3) to the card's ring"
                                             : "its sound to the card's ring",
             st.v_es ? ", a bare video stream packed as it goes"
+                    : card ? ", a transport stream read by the card itself"
                     : st.v_ts ? ", a transport stream packed as it goes" : "",
             (unsigned long)session);
     amb_log("video", m);
@@ -4703,7 +4747,7 @@ static void video_run(void)
                     break;                  /* (its AC3 well ahead: the card waits for it) */
                 if (!pend_len && !in_eof) {
                     LONG n = st.v_dvd  ? dvdplay_read(st.v_dvd, in.data, (LONG)in.length)
-                             : st.v_ts ? tsp_pack(ts_read, NULL, (UBYTE *)in.data, in.length)
+                             : st.v_ts && !card ? tsp_pack(ts_read, NULL, (UBYTE *)in.data, in.length)
                              : st.v_es ? (LONG)es_pack(in.data, in.length)
                              : st.fh ? zz_read(st.fh, &in, in.length)
                                      : v_card_read(&in, in.length);
@@ -4719,8 +4763,10 @@ static void video_run(void)
                         sys_seen = sys_fix(in.data, (ULONG)n);
                     if (n > 0 && csound)
                         a3_tap(in.data, (ULONG)n);
-                    if (n > 0)
+                    if (n > 0) {
                         st.v_bytes += (ULONG)n;
+                        fed += (ULONG)n;
+                    }
                     pend_off = 0;
                     pend_len = (ULONG)n;
                 }
@@ -4729,6 +4775,13 @@ static void video_run(void)
                     s = zz_write(session, &in, pend_off, pend_len, FALSE, &r);
                     if (s == ZZ_BUSY)
                         break;
+                    if (s != ZZ_OK && card && !pictured) {
+                        sprintf(m, "the card took no more of the transport stream it reads itself (%s), "
+                                   "no picture from it: packed as it goes", zz_name(s));
+                        amb_log("video", m);
+                        ret = V_REPACK;
+                        goto out;
+                    }
                     if (s != ZZ_OK) {
                         sprintf(m, "The ZZ9000 took no more of it (%s)", zz_name(s));
                         fail(m);
@@ -4891,6 +4944,13 @@ static void video_run(void)
                 v_wait(2000);
                 continue;
             }
+            if (s != ZZ_OK && card && !pictured) {
+                sprintf(m, "the card could not decode the transport stream it reads itself (%s), "
+                           "no picture from it: packed as it goes", zz_name(s));
+                amb_log("video", m);
+                ret = V_REPACK;
+                goto out;
+            }
             if (s != ZZ_OK) {
                 sprintf(m, "The ZZ9000 could not decode it (%s)", zz_name(s));
                 fail(m);
@@ -4898,6 +4958,7 @@ static void video_run(void)
             }
             skip = 0;
             if (r.flags & ZZ_R_FRAME_HELD) {
+                pictured = TRUE;
                 held = r;
                 held_now = TRUE;
                 held_at = time_ms();
@@ -4918,6 +4979,15 @@ static void video_run(void)
                     done = TRUE;
                 }
             }
+        }
+        /* the card reading it itself, and nothing from it: no PMT it
+         * follows, say (the card has no word for that) */
+        if (card && !pictured && (done || fed >= V_TS_NOPIC)) {
+            sprintf(m, "no picture from the transport stream the card reads itself (%lu bytes given%s): "
+                       "packed as it goes", (unsigned long)fed, done ? ", all of it" : "");
+            amb_log("video", m);
+            ret = V_REPACK;
+            goto out;
         }
         /* started: the first picture, the sound with it */
         if (!on && held_now) {
@@ -5026,7 +5096,7 @@ static void video_run(void)
                 (unsigned long)(a3.qin - a3.qout));
         amb_log("video", m);
     }
-    if (st.v_ts) {
+    if (st.v_ts && !card) {
         ULONG rs, cut, pre;
         tsp_counts(&rs, &cut, &pre);
         sprintf(m, "its transport stream: %lu times out of step, %lu PES packets not read, "
@@ -5076,6 +5146,49 @@ out:
         DeleteMsgPort(v_tport);
     v_treq = NULL;
     v_tport = NULL;
+    return ret;
+}
+
+/* MPEG on the ZZ9000. A transport stream is read by the card itself
+ * (container 3) when it would play what Ambiance would (tsp_card_why) and
+ * its firmware takes it; else, or when that comes to nothing before its
+ * first picture, it is packed as a Program Stream as it goes (tspack.c),
+ * from the same place, the user none the wiser. ENV:Ambiance/VideoTS
+ * "repack": always packed. */
+static void video_run(void)
+{
+    char m[200], ev[16];
+    const char *why = NULL;
+    BOOL card = FALSE;
+    ts_refused = 0;
+    if (st.v_ts) {
+        if (GetVar((CONST_STRPTR)"Ambiance/VideoTS", (STRPTR)ev, sizeof(ev), GVF_GLOBAL_ONLY) > 0 &&
+            !amb_stricmp(ev, "repack"))
+            why = "ENV:Ambiance/VideoTS is repack";
+        else if (zz_ts_no)
+            why = "the card's firmware refused one before";
+        else if (st.v_tswhy)
+            why = st.v_tswhy;
+        else if (ts_bad[0] && !strcmp(ts_bad, st.url))
+            why = "the card's own reading gave no picture before";
+        card = !why;
+        sprintf(m, "%s: a transport stream: %s%s", log_name(),
+                card ? "read by the card itself (container 3)" : "packed as it goes: ", card ? "" : why);
+        amb_log("video", m);
+    }
+    if (video_go(card) != V_REPACK)
+        return;
+    if (!ts_refused)
+        amb_strlcpy(ts_bad, st.url, sizeof(ts_bad));   /* (its seeks packed too) */
+    st.f_in = st.f_out;                     /* (any sound the card gave meanwhile: not played) */
+    st.v_bytes = 0;
+    st.v_shown = st.v_dropped = 0;
+    st.state = ST_BUFFERING;
+    if (!st.range_from && st.fh && Seek(st.fh, 0, OFFSET_BEGINNING) < 0) {
+        fail(_("The file could not be read"));
+        return;
+    }
+    video_go(FALSE);
 }
 
 /* ---------------------------------------------------------- MHI
@@ -5690,6 +5803,7 @@ BOOL st_start(const char *url, UWORD master, UWORD cpu, BOOL finite, ULONG range
     st.v_vpid = vid_next.vpid;
     st.v_apid = vid_next.apid;
     st.v_tsfirst = vid_next.tsfirst;
+    st.v_tswhy = vid_next.tswhy;
     st.v_w = vid_next.w;
     st.v_h = vid_next.h;
     st.v_dvd = vid_next.dvd;
@@ -5738,6 +5852,8 @@ BOOL st_start_video(const char *path, UWORD master, UWORD cpu, const struct VPro
     vid_next.vpid = v->ts_vpid;
     vid_next.apid = vid_next.mp2 ? v->ts_apid : 0x1FFF;
     vid_next.tsfirst = v->ts_first;
+    vid_next.tswhy = v->ts ? tsp_card_why(v->ts_vpid, vid_next.apid, vid_next.ac3, v->ts_cvpid,
+                                          v->ts_capid) : NULL;
     vid_next.w = v->w;
     vid_next.h = v->h;
     vid_next.sw = v->sw;
