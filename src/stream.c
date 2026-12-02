@@ -2715,6 +2715,13 @@ BOOL st_ac3_by_cpu_on(void)
     return ac3_by_cpu;
 }
 
+static BOOL layer_blind;                    /* (the card's layer drew nothing: NOT_DRAWN) */
+
+BOOL st_layer_blind(void)
+{
+    return layer_blind;
+}
+
 /* Whether the CPU can decode AC3 here: NULL if so, else why not. */
 const char *st_ac3_cpu_why(void)
 {
@@ -4890,11 +4897,18 @@ static void cs_presented(ULONG flags)
         return;
     cs.checked = TRUE;
     if (zz_sub_status(cs.session, &f, v) == ZZ_OK) {
-        sprintf(m, "the card's subtitles: the first shown at %lu ms%s (layer %08lx)",
-                (unsigned long)((v[1] & 0x1FFFFFFFFULL) / 90),
+        sprintf(m, "the card's %s: the first shown at %lu ms%s (layer %08lx)",
+                cs.menu ? "menu buttons" : "subtitles", (unsigned long)((v[1] & 0x1FFFFFFFFULL) / 90),
                 (f & ZZ_SUBS_NOT_DRAWN) ? ", but not drawn: its software compositor cannot" : "",
                 (unsigned long)f);
         amb_log("video", m);
+        if (f & ZZ_SUBS_NOT_DRAWN) {
+            /* a menu's buttons unseen: the disc again by the CPU (anim.c);
+             * its subtitles: the film on without them */
+            layer_blind = TRUE;
+            if (cs.menu)
+                fail("the card cannot draw this DVD's menus on this screen");
+        }
     }
 }
 
