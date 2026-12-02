@@ -5206,13 +5206,18 @@ LONG anim_play_dvd(struct Gfx *g, const char *vol, BOOL image, UWORD cpu, char *
             return -1;
         }
     }
-    if (vid.sw && dvdplay_menus(vid_dvd) && dvdplay_nav(vid_dvd)) {
-        /* its own menus (the CPU's pictures, Ambiance drawing their
-         * buttons): the disc from its start, as a DVD player plays it; its
-         * sound AC-3, as menus' is (its length each title's, as it comes) */
-        vid.ac3 = TRUE;
-        vid.mp2 = FALSE;
-        vid.audio_id = 0;
+    if ((vid.sw || vid.layer) && dvdplay_menus(vid_dvd) && dvdplay_nav(vid_dvd)) {
+        /* its own menus: the disc from its start, as a DVD player plays
+         * it. The CPU's pictures, Ambiance drawing their buttons; or the
+         * card's, the card drawing them (its subpicture layer, firmware
+         * pull request 360). Its sound AC-3, as menus' is (its length each
+         * title's, as it comes); on the card, each part's own (dvdplay_probe). */
+        if (vid.sw) {
+            vid.ac3 = TRUE;
+            vid.mp2 = FALSE;
+            vid.audio_id = 0;
+        } else
+            dvdplay_probe(vid_dvd, &vid);
         vid.ms = 0;
     }
     vid_dvd_fresh = TRUE;

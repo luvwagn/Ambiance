@@ -349,6 +349,7 @@ const char *video_check_dvd(struct VProbe *v)
         w = "no zz9k.library";
     else {
         w = zz_video_check(TRUE, v->mp2 && !v->ac3);
+        v->layer = !w && zz_sub_there();    /* (its menus on the card too) */
         zz_close();
     }
     if (w)

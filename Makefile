@@ -659,16 +659,17 @@ test-dvd: build/dvd/dvd_68k build/dvd/dvdplay_68k $(DVD_ISO)
 		prog:dvdplay_68k prog:test.iso > ../test-dvdplay.txt 2>&1 \
 		&& grep -q "dvdplay tests passed" ../test-dvdplay.txt \
 		&& echo "  CHECK a DVD's film (68020, dvdplay.c) ok" || (cat ../test-dvdplay.txt; exit 1)
-# a film's subtitles as the card's layer is told them: two discs made by
+# a film's subtitles and a disc's menus as the card's layer is given them:
+# three discs made by
 # tests/mkdvd_subs.sh (ffmpeg, spumux, dvdauthor, mkisofs; skipped without)
 test-dvd-subs: build/dvd/dvdplay_68k $(DVD_ISO)
 	@if command -v spumux >/dev/null && command -v dvdauthor >/dev/null && command -v mkisofs >/dev/null; then \
 		sh tests/mkdvd_subs.sh build/dvdsubs > /dev/null 2>&1 && \
-		cp $(DVD_ISO) build/dvd/prog/test.iso && cp build/dvdsubs/subs-on.iso build/dvdsubs/subs-off.iso build/dvd/prog/ && \
+		cp $(DVD_ISO) build/dvd/prog/test.iso && cp build/dvdsubs/subs-on.iso build/dvdsubs/subs-off.iso build/dvdsubs/menus.iso build/dvd/prog/ && \
 		cd build/dvd && vamos -C 68020 -m 8192 -s 48 -V prog:$(abspath build/dvd/prog) \
-			prog:dvdplay_68k prog:test.iso prog:subs-on.iso prog:subs-off.iso > ../test-dvdsubs.txt 2>&1 \
+			prog:dvdplay_68k prog:test.iso prog:subs-on.iso prog:subs-off.iso prog:menus.iso > ../test-dvdsubs.txt 2>&1 \
 		&& grep -q "dvdplay tests passed" ../test-dvdsubs.txt \
-		&& echo "  CHECK a DVD film's subtitles for the card (68020, dvdplay.c) ok" || (cat ../test-dvdsubs.txt; exit 1); \
+		&& echo "  CHECK a DVD's subtitles and menus as the card's layer is given them (68020, dvdplay.c) ok" || (cat ../test-dvdsubs.txt; exit 1); \
 	else echo "  SKIP  a DVD film's subtitles (no spumux, dvdauthor or mkisofs)"; fi
 
 # ac3.library and ac3fpu.library: A/52 (Dolby Digital, AC-3) audio decoded
