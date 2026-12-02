@@ -265,6 +265,37 @@ int main(int argc, char **argv)
     }
     dvdplay_close(dp);
 
+    /* the film's subtitles, as the card's layer is told them
+     * (dvdplay_subs): tests/mkdvd_subs.sh's two discs, if given. One turns
+     * them on (stream 0, all shown), the other leaves them off (stream 0,
+     * its forced ones only); the film read whole on either. */
+    {
+        int i;
+        for (i = 2; i < argc && i <= 3; i++) {
+            BOOL forced = FALSE;
+            LONG k;
+            UBYTE *buf = AllocVec(64 * 2048, MEMF_ANY);
+            dp = dvdplay_open_image(argv[i], &v, err, sizeof(err));
+            CHECK(dp != NULL && buf, "%s: %s", argv[i], err);
+            if (!dp || !buf) {
+                FreeVec(buf);
+                break;
+            }
+            packs = 0;
+            while ((nav = dvdplay_read(dp, buf, 64 * 2048)) > 0)
+                packs += nav / 2048;
+            k = dvdplay_subs(dp, &forced);
+            printf("%s: %ld packs, subtitle stream %ld%s\n", argv[i], (long)packs, (long)k,
+                   forced ? ", forced only" : "");
+            CHECK(packs > 100, "%s: %ld packs", argv[i], (long)packs);
+            CHECK(k == 0, "%s: stream %ld", argv[i], (long)k);
+            CHECK(forced == (i == 3), "%s: forced only %d", argv[i], (int)forced);
+            CHECK(dvdplay_spu(dp, &forced) == -1, "the CPU's film path draws none");
+            dvdplay_close(dp);
+            FreeVec(buf);
+        }
+    }
+
 done:
     printf("%d passed, %d failed\n", passed, failed);
     if (!failed)

@@ -48,7 +48,7 @@ SRCS = src/main.c src/mpgthumb.c src/details.c src/lvhost.c src/gfx.c src/view.c
        src/log.c src/debug.c src/net.c src/radio.c src/radiocsv.c src/stream.c src/plex.c src/plexxml.c src/jellyfin.c src/jfjson.c src/ham8.c src/songinfo.c src/nfo.c src/cjk.c src/lang.c \
        src/vis.c src/visflow.c src/amphost.c src/vistab.c src/cpucheck.c src/anim.c src/animdec.c src/animdraw.c src/beets.c \
        src/jpgthumb.c src/shrink.c src/iconify.c src/zz9k.c src/vprobe.c src/video.c src/tspack.c \
-       src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
+       src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/subcard.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
        src/classic/input.c
 OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o build/animdraw68k.o build/c2p68k.o build/pens68k.o build/ham8_68k.o build/jdec.o build/shrink68k.o
 # AmiSSL 6 as well as 5: src/tls.c compiled again against AmiSSL 6.1's SDK
@@ -85,7 +85,7 @@ LICENCES   = assets/fonts-src/OFL-PixelifySans.txt assets/fonts-src/OFL-Rubik.tx
              assets/fonts-src/OFL-Galmuri.txt assets/fonts-src/OFL-ArkPixel.txt \
              assets/fonts-src/OFL-Geologica.txt CREDITS.txt LICENSE
 
-.PHONY: test-igame test-showcase test-horizon all clean leakcheck check-libs test-spu test test-replayer test-animdraw test-beets dvdlib test-dvd test-dvd-host test-dvdiso ac3lib test-ac3 mpgalib test-mpga mpegvlib test-mpegv anim-bench mpeg-prof check-formats check-syscalls art fonts smooth icons preview lha catalogs FORCE_VERSION
+.PHONY: test-dvd-subs test-subcard test-igame test-showcase test-horizon all clean leakcheck check-libs test-spu test test-replayer test-animdraw test-beets dvdlib test-dvd test-dvd-host test-dvdiso ac3lib test-ac3 mpgalib test-mpga mpegvlib test-mpegv anim-bench mpeg-prof check-formats check-syscalls art fonts smooth icons preview lha catalogs FORCE_VERSION
 
 all: $(TARGET) layouts lha
 
@@ -363,6 +363,11 @@ build/spu_host: src/spu.c src/spu.h tests/spu/spu_host.c
 	@cc -O2 -w -Itests/yuvdraw -Isrc -o $@ tests/spu/spu_host.c src/spu.c
 test-spu: build/spu_host
 	@build/spu_host > /dev/null && echo "  CHECK a DVD's subpictures decoded and blended (host) ok"
+build/subcard_host: src/subcard.c src/subcard.h tests/subcard_host.c
+	@mkdir -p build
+	@cc -O2 -w -include stdlib.h -Itests/yuvdraw -Isrc -o $@ tests/subcard_host.c src/subcard.c
+test-subcard: build/subcard_host
+	@build/subcard_host && echo "  CHECK a DVD's subpicture units taken for the card's layer (host) ok"
 
 # leakcheck: clang's static analyser over Ambiance's own sources, the NDK's
 # acquire/release pairs (AllocVec/FreeVec, Open/Close, Lock/UnLock,
@@ -423,7 +428,7 @@ build/ambbench: tools/ambbench/ambbench.c tools/zzprobe/stackcall.h build/c2p68k
 		-Iextras/mpegv/include -s -o $@ $< src/ham8.c build/c2p68k.o build/pens68k.o build/ham8_68k.o -lamiga
 ambbench: build/ambbench
 
-test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
+test: check-formats check-syscalls check-libs test-spu test-subcard test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-dvd-subs test-ac3 test-mpga test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
 	@rm -rf build/vt && mkdir -p build/vt
@@ -654,6 +659,17 @@ test-dvd: build/dvd/dvd_68k build/dvd/dvdplay_68k $(DVD_ISO)
 		prog:dvdplay_68k prog:test.iso > ../test-dvdplay.txt 2>&1 \
 		&& grep -q "dvdplay tests passed" ../test-dvdplay.txt \
 		&& echo "  CHECK a DVD's film (68020, dvdplay.c) ok" || (cat ../test-dvdplay.txt; exit 1)
+# a film's subtitles as the card's layer is told them: two discs made by
+# tests/mkdvd_subs.sh (ffmpeg, spumux, dvdauthor, mkisofs; skipped without)
+test-dvd-subs: build/dvd/dvdplay_68k $(DVD_ISO)
+	@if command -v spumux >/dev/null && command -v dvdauthor >/dev/null && command -v mkisofs >/dev/null; then \
+		sh tests/mkdvd_subs.sh build/dvdsubs > /dev/null 2>&1 && \
+		cp $(DVD_ISO) build/dvd/prog/test.iso && cp build/dvdsubs/subs-on.iso build/dvdsubs/subs-off.iso build/dvd/prog/ && \
+		cd build/dvd && vamos -C 68020 -m 8192 -s 48 -V prog:$(abspath build/dvd/prog) \
+			prog:dvdplay_68k prog:test.iso prog:subs-on.iso prog:subs-off.iso > ../test-dvdsubs.txt 2>&1 \
+		&& grep -q "dvdplay tests passed" ../test-dvdsubs.txt \
+		&& echo "  CHECK a DVD film's subtitles for the card (68020, dvdplay.c) ok" || (cat ../test-dvdsubs.txt; exit 1); \
+	else echo "  SKIP  a DVD film's subtitles (no spumux, dvdauthor or mkisofs)"; fi
 
 # ac3.library and ac3fpu.library: A/52 (Dolby Digital, AC-3) audio decoded
 # to 16-bit PCM by liba52 0.8.0, for any program to open at run time, as
