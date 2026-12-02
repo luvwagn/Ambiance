@@ -252,6 +252,12 @@ static const char *video_by_cpu(struct VProbe *v, const char *why)
     return NULL;
 }
 
+const char *video_dvd_by_cpu(struct VProbe *v, const char *why)
+{
+    v->layer = FALSE;
+    return video_by_cpu(v, why);
+}
+
 const char *video_check(const char *path, struct VProbe *v)
 {
     static char why[120];
@@ -349,6 +355,7 @@ const char *video_check_dvd(struct VProbe *v)
         w = "no zz9k.library";
     else {
         w = zz_video_check(TRUE, v->mp2 && !v->ac3);
+        v->layer = !w && zz_sub_there() && !st_layer_blind();   /* (its menus on the card too) */
         zz_close();
     }
     if (w)

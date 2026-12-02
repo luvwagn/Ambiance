@@ -5206,17 +5206,39 @@ LONG anim_play_dvd(struct Gfx *g, const char *vol, BOOL image, UWORD cpu, char *
             return -1;
         }
     }
-    if (vid.sw && dvdplay_menus(vid_dvd) && dvdplay_nav(vid_dvd)) {
-        /* its own menus (the CPU's pictures, Ambiance drawing their
-         * buttons): the disc from its start, as a DVD player plays it; its
-         * sound AC-3, as menus' is (its length each title's, as it comes) */
-        vid.ac3 = TRUE;
-        vid.mp2 = FALSE;
-        vid.audio_id = 0;
+    if ((vid.sw || vid.layer) && dvdplay_menus(vid_dvd) && dvdplay_nav(vid_dvd)) {
+        /* its own menus: the disc from its start, as a DVD player plays
+         * it. The CPU's pictures, Ambiance drawing their buttons; or the
+         * card's, the card drawing them (its subpicture layer, firmware
+         * pull request 360). Its sound AC-3, as menus' is (its length each
+         * title's, as it comes); on the card, each part's own (dvdplay_probe). */
+        if (vid.sw) {
+            vid.ac3 = TRUE;
+            vid.mp2 = FALSE;
+            vid.audio_id = 0;
+        } else
+            dvdplay_probe(vid_dvd, &vid);
         vid.ms = 0;
     }
     vid_dvd_fresh = TRUE;
     r = vid_play(g, dvdplay_name(vid_dvd), dvdplay_name(vid_dvd), cpu, err, errmax);
+    if (r < 0 && !vid.sw && vid.layer && st_layer_blind() && dvdplay_is_nav(vid_dvd)) {
+        /* the card could not draw its menus' buttons (its software
+         * compositor): the disc again from its start by the CPU, Ambiance
+         * drawing them */
+        const char *why = video_dvd_by_cpu(&vid, "the card cannot draw its menus here");
+        if (why)
+            amb_strlcpy(err, why, errmax);
+        else if (dvdplay_nav(vid_dvd)) {
+            amb_log("video", "the DVD again from its start, by the CPU (its menus)");
+            vid.ac3 = TRUE;
+            vid.mp2 = FALSE;
+            vid.audio_id = 0;
+            vid.ms = 0;
+            err[0] = 0;
+            r = vid_play(g, dvdplay_name(vid_dvd), dvdplay_name(vid_dvd), cpu, err, errmax);
+        }
+    }
     vid_menu_keys = vid_nav_menu = FALSE;
     dvdplay_close(vid_dvd);
     vid_dvd = NULL;

@@ -113,6 +113,10 @@ void dvdplay_now(struct DvdPlay *dp, struct DvdNow *n);
  * last changed; the highlighted button and when it last changed. */
 struct SpuHl;
 LONG dvdplay_spu(struct DvdPlay *dp, BOOL *forced_only);
+/* The same in a film played alone too (the disc's own choice, most often
+ * none but its forced ones): for the card's layer, which draws them
+ * itself. */
+LONG dvdplay_subs(struct DvdPlay *dp, BOOL *forced_only);
 const ULONG *dvdplay_clut(struct DvdPlay *dp, ULONG *seq);
 ULONG dvdplay_highlight(struct DvdPlay *dp, struct SpuHl *hl);
 

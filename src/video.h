@@ -16,6 +16,9 @@ const char *video_check(const char *path, struct VProbe *v);
 const char *video_checked(const char *name, struct VProbe *v);  /* v probed already */
 extern BOOL video_cpu_only;         /* video_check: the CPU decodes it, whatever the card (an AGA screen) */
 const char *video_check_dvd(struct VProbe *v);   /* a DVD's film (dvdplay.c's v): sets v->sw */
+/* The same disc by the CPU from now on (its menus, the card's layer not
+ * drawn): NULL, or why not. */
+const char *video_dvd_by_cpu(struct VProbe *v, const char *why);
 ULONG video_shown_w(const struct VProbe *v);    /* its width for its height, as meant to be seen */
 /* The overlay at x, y, w x h of Ambiance's display (the picture fitted in
  * it): opened, or moved there. FALSE if it cannot be shown (logged; not

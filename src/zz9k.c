@@ -954,6 +954,127 @@ int zz_audio_origin(ULONG session, ZzU64 *pts)
 
 /* A media session's status page (ZZ9K_MEDIA_STATUS_*): its first four
  * values, for the log. */
+/* ---- the subpicture layer (firmware pull request 360). The SDK headers
+ * Ambiance pins come before it, so its two requests are made here: the
+ * session's 48-byte payload as the card reads it (zz9k/abi.h's
+ * ZZ9KMediaSessionSubpicturePayload), and the main result read back by
+ * hand (the SDK's decoder knows only the opcodes of its own time). */
+#define ZZ_OP_SUBPICTURE 0x0b0fU
+#define ZZ_OP_REFRESH    0x0b10U
+#define ZZ_SUB_OPCODES   17U
+
+static void put_be32(UBYTE *p, ULONG v)
+{
+    p[0] = (UBYTE)(v >> 24);
+    p[1] = (UBYTE)(v >> 16);
+    p[2] = (UBYTE)(v >> 8);
+    p[3] = (UBYTE)v;
+}
+
+static ULONG get_be32(const UBYTE *p)
+{
+    return ((ULONG)p[0] << 24) | ((ULONG)p[1] << 16) | ((ULONG)p[2] << 8) | p[3];
+}
+
+BOOL zz_sub_there(void)
+{
+    static BYTE known = -1;
+    ZZ9KServiceInfo svc;
+    char m[120];
+    int s;
+    if (known >= 0)
+        return known;
+    if (!ZZ9KBase)
+        return FALSE;
+    memset(&svc, 0, sizeof(svc));
+    amb_card_lock();
+    s = ZZ9KQueryService(ZZ9K_SERVICE_VIDEO, &svc);
+    amb_card_unlock();
+    known = s == ZZ9K_STATUS_OK && svc.opcode_count >= ZZ_SUB_OPCODES;
+    sprintf(m, "DVD subtitles and menus drawn by the card: %s (video service %s, %lu opcodes)",
+            known ? "yes" : "no", s == ZZ9K_STATUS_OK ? "there" : zz_name(s),
+            (unsigned long)svc.opcode_count);
+    amb_log("zz9k", m);
+    return known;
+}
+
+static int sub_reply(const ZZ9KMailboxEntry *reply, struct ZzMain *r)
+{
+    const UBYTE *p = reply->payload.inline_data;
+    if (reply->payload_len < 48)
+        return ZZ9K_STATUS_BAD_REQUEST;
+    memset(r, 0, sizeof(*r));
+    r->session = get_be32(p);
+    r->state = get_be32(p + 4);
+    r->width = get_be32(p + 8);
+    r->height = get_be32(p + 12);
+    r->rate_num = get_be32(p + 16);
+    r->rate_den = get_be32(p + 20);
+    r->frame = get_be32(p + 24);
+    r->pts = ((ZzU64)get_be32(p + 28) << 32) | get_be32(p + 32);
+    r->accepted = get_be32(p + 36);
+    r->written = get_be32(p + 40);
+    r->flags = get_be32(p + 44);
+    return ZZ9K_STATUS_OK;
+}
+
+int zz_sub(ULONG session, ULONG cmd, const ULONG *a)
+{
+    ZZ9KRequest rq;
+    ZZ9KMailboxEntry reply;
+    UBYTE *p;
+    int i;
+    zz9k_request_init(&rq, ZZ_OP_SUBPICTURE);
+    rq.entry.payload_len = 48;
+    p = rq.entry.payload.inline_data;
+    put_be32(p, session);
+    put_be32(p + 4, cmd);
+    for (i = 0; i < 10; i++)
+        put_be32(p + 8 + i * 4, a[i]);
+    memset(&reply, 0, sizeof(reply));
+    return zz_call(&rq, &reply);
+}
+
+int zz_refresh(ULONG session, struct ZzMain *r)
+{
+    ZZ9KRequest rq;
+    ZZ9KMailboxEntry reply;
+    int s;
+    memset(r, 0, sizeof(*r));
+    zz9k_request_init(&rq, ZZ_OP_REFRESH);
+    rq.entry.payload_len = 16;
+    put_be32(rq.entry.payload.inline_data, session);
+    memset(&reply, 0, sizeof(reply));
+    if ((s = zz_call(&rq, &reply)) != ZZ9K_STATUS_OK)
+        return s;
+    return sub_reply(&reply, r);
+}
+
+int zz_sub_status(ULONG session, ULONG *flags, ZzU64 *v)
+{
+    ZZ9KRequest rq;
+    ZZ9KMailboxEntry reply;
+    const UBYTE *p;
+    int s, i;
+    *flags = 0;
+    for (i = 0; i < 4; i++)
+        v[i] = 0;
+    zz9k_request_init(&rq, ZZ9K_OP_MEDIA_SESSION_STATUS);
+    rq.entry.payload_len = 12;
+    put_be32(rq.entry.payload.inline_data, session);
+    put_be32(rq.entry.payload.inline_data + 4, 7);
+    memset(&reply, 0, sizeof(reply));
+    if ((s = zz_call(&rq, &reply)) != ZZ9K_STATUS_OK)
+        return s;
+    if (reply.payload_len < 48)
+        return ZZ9K_STATUS_BAD_REQUEST;
+    p = reply.payload.inline_data;
+    *flags = get_be32(p + 12);
+    for (i = 0; i < 4; i++)
+        v[i] = ((ZzU64)get_be32(p + 16 + i * 8) << 32) | get_be32(p + 20 + i * 8);
+    return ZZ9K_STATUS_OK;
+}
+
 int zz_status_page(ULONG session, ULONG page, ZzU64 *v)
 {
     ZZ9KRequest rq;

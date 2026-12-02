@@ -34,6 +34,7 @@ struct VProbe {
     ULONG ts_first;             /* its first packet's offset in the file */
     const char *a_other;        /* sound there the card does not play ("AAC"), NULL none */
     BOOL sw;                    /* to be decoded by the CPU (mpegv.library): video_check's choice */
+    BOOL layer;                 /* the card draws a DVD's buttons and subtitles itself (video_check_dvd) */
 };
 
 /* TRUE when a sequence header was found (its size known). span: the

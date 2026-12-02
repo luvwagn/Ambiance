@@ -265,6 +265,144 @@ int main(int argc, char **argv)
     }
     dvdplay_close(dp);
 
+    /* the film's subtitles, as the card's layer is told them
+     * (dvdplay_subs): tests/mkdvd_subs.sh's two discs, if given. One turns
+     * them on (stream 0, all shown), the other leaves them off (stream 0,
+     * its forced ones only); the film read whole on either. */
+    {
+        int i;
+        for (i = 2; i < argc && i <= 3; i++) {
+            BOOL forced = FALSE;
+            LONG k;
+            UBYTE *buf = AllocVec(64 * 2048, MEMF_ANY);
+            dp = dvdplay_open_image(argv[i], &v, err, sizeof(err));
+            CHECK(dp != NULL && buf, "%s: %s", argv[i], err);
+            if (!dp || !buf) {
+                FreeVec(buf);
+                break;
+            }
+            packs = 0;
+            while ((nav = dvdplay_read(dp, buf, 64 * 2048)) > 0)
+                packs += nav / 2048;
+            k = dvdplay_subs(dp, &forced);
+            printf("%s: %ld packs, subtitle stream %ld%s\n", argv[i], (long)packs, (long)k,
+                   forced ? ", forced only" : "");
+            CHECK(packs > 100, "%s: %ld packs", argv[i], (long)packs);
+            CHECK(k == 0, "%s: stream %ld", argv[i], (long)k);
+            CHECK(forced == (i == 3), "%s: forced only %d", argv[i], (int)forced);
+            CHECK(dvdplay_spu(dp, &forced) == -1, "the CPU's film path draws none");
+            dvdplay_close(dp);
+            FreeVec(buf);
+        }
+    }
+
+    /* tests/mkdvd_subs.sh's menus disc, if given: the card path's parts
+     * as video_go meets them. Menu 1 a still with its highlight; right,
+     * then pressed: menu 2, moving, going round (its own jumps, each a
+     * part); pressed there: title 2, its subtitles off (forced only), its
+     * end back at menu 1's still. */
+    if (argc > 4) {
+        static UBYTE mbuf[64 * 2048];
+        struct SpuHl hl;
+        struct DvdNow now;
+        BOOL user = FALSE, forced = FALSE;
+        LONG still = 0, k, own = 0, parts = 0;
+        ULONG q0, q1;
+        int ev = DVDP_NONE;
+        dp = dvdplay_open_image(argv[4], &v, err, sizeof(err));
+        CHECK(dp && dvdplay_menus(dp) && dvdplay_nav(dp), "menus disc: %s", err);
+        if (!dp)
+            goto done;
+        /* reads a part: its packs, up to what stops it */
+#define PART()                                                                 \
+        do {                                                                   \
+            packs = 0;                                                         \
+            for (k = 0; k < 2000; k++) {                                       \
+                LONG n = dvdplay_read(dp, mbuf, sizeof(mbuf));                 \
+                if (n <= 0)                                                    \
+                    break;                                                     \
+                packs += n / 2048;                                             \
+            }                                                                  \
+            ev = dvdplay_pending(dp, &still, &user);                           \
+            parts++;                                                           \
+        } while (0)
+        PART();
+        while (ev == DVDP_WAIT || (ev == DVDP_HOP && !user)) {
+            dvdplay_go(dp);
+            PART();
+        }
+        dvdplay_now(dp, &now);
+        q0 = dvdplay_highlight(dp, &hl);
+        printf("menus: menu 1 after %ld parts: event %d, still %ld, %ld packs, button at %d\n",
+               (long)parts, ev, (long)still, (long)packs, hl.x0);
+        CHECK(ev == DVDP_STILL && still == 255 && now.menu && now.buttons, "menu 1's still: %d", ev);
+        CHECK(hl.on && hl.x0 == 100 && hl.y0 == 200, "menu 1's first button: %d %d", hl.x0, hl.y0);
+        dvdplay_ask(dp, DVDQ_RIGHT, 0, 0);
+        dvdplay_service(dp);
+        dvdplay_poll(dp);
+        q1 = dvdplay_highlight(dp, &hl);
+        CHECK(q1 != q0 && hl.x0 == 400, "moved right: %d", hl.x0);
+        dvdplay_ask(dp, DVDQ_ACTIVATE, 0, 0);
+        for (k = 0; k < 5 && (ev = dvdplay_pending(dp, NULL, &user)) == DVDP_STILL; k++) {
+            dvdplay_service(dp);
+            dvdplay_poll(dp);
+        }
+        CHECK(ev == DVDP_HOP && user, "pressed: %d %d", ev, user);
+        dvdplay_go(dp);
+        /* menu 2: three passes of its moving pictures, each ended by the
+         * disc's own jump back to its start */
+        for (k = 0; k < 12 && own < 3; k++) {
+            LONG j = k;
+            PART();
+            k = j;
+            dvdplay_now(dp, &now);
+            if (ev == DVDP_HOP && !user && now.menu && now.buttons)
+                own++;
+            if (ev == DVDP_HOP || ev == DVDP_WAIT)
+                dvdplay_go(dp);
+        }
+        dvdplay_highlight(dp, &hl);
+        printf("menus: menu 2, %ld passes going round, %ld packs a pass, button at %d,%d\n",
+               (long)own, (long)packs, hl.x0, hl.y0);
+        CHECK(own == 3 && packs > 50, "menu 2 going round: %ld, %ld packs", (long)own, (long)packs);
+        CHECK(hl.on && hl.x0 == 260 && hl.y0 == 150, "menu 2's first button: %d %d", hl.x0, hl.y0);
+        dvdplay_ask(dp, DVDQ_ACTIVATE, 0, 0);
+        dvdplay_service(dp);
+        PART();                             /* (what was read on to the press) */
+        CHECK(ev == DVDP_HOP && user, "pressed in menu 2: %d %d", ev, user);
+        dvdplay_go(dp);
+        /* into the title: its subtitles as they are while it plays */
+        {
+            LONG n = 0, tries;
+            for (tries = 0; tries < 20 && n <= 0; tries++) {
+                n = dvdplay_read(dp, mbuf, sizeof(mbuf));
+                if (n <= 0 && dvdplay_pending(dp, NULL, NULL) != DVDP_NONE)
+                    dvdplay_go(dp);
+            }
+            dvdplay_now(dp, &now);
+            k = dvdplay_subs(dp, &forced);
+            CHECK(n > 0 && now.title == 2 && !now.menu, "in title 2: %ld %ld", (long)n,
+                  (long)now.title);
+            CHECK(k == 0 && forced, "title 2's subtitles off: %ld %d", (long)k, forced);
+        }
+        PART();
+        while (ev == DVDP_WAIT || (ev == DVDP_HOP && !user && !packs)) {
+            dvdplay_go(dp);
+            PART();
+        }
+        dvdplay_now(dp, &now);
+        printf("menus: title 2 (its subtitles forced only), then %ld packs more, then event %d\n",
+               (long)packs, ev);
+        CHECK(packs > 400, "title 2 played: %ld packs", (long)packs);
+        while (ev == DVDP_WAIT || ev == DVDP_HOP) {
+            dvdplay_go(dp);
+            PART();
+        }
+        CHECK(ev == DVDP_STILL && still == 255, "back at menu 1: %d", ev);
+#undef PART
+        dvdplay_close(dp);
+    }
+
 done:
     printf("%d passed, %d failed\n", passed, failed);
     if (!failed)

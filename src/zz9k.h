@@ -90,6 +90,39 @@ int zz_write(ULONG session, const struct ZzBuf *in, ULONG off, ULONG len, BOOL e
 int zz_cmd(int op, ULONG session, ULONG flags, struct ZzMain *r);
 int zz_audio_read(ULONG session, ZzU64 acknowledged, struct ZzAudio *r);
 int zz_audio_origin(ULONG session, ZzU64 *pts);
-int zz_status_page(ULONG session, ULONG page, ZzU64 *v);     /* the audio's first PTS */
+int zz_status_page(ULONG session, ULONG page, ZzU64 *v);
+
+/* ---- the card's subpicture layer (firmware pull request 360): a DVD's
+ * subtitles and menu buttons drawn by the card over its own pictures.
+ * Times are a stream's raw 33-bit PTS; ZZ_NO_PTS (all ones) is "from the
+ * next picture shown" (a start) or "until replaced" (an end). */
+#define ZZ_R_PRESENTED     (1UL << 9)
+#define ZZ_R_SUB_SHOWN     (1UL << 17)  /* PRESENT, REFRESH: a unit or button drawn */
+#define ZZ_R_PTS_JUMP      (1UL << 18)  /* DECODE: its PTS does not follow on (after CONFIG) */
+enum { ZZ_SUB_CONFIG = 1, ZZ_SUB_CLUT, ZZ_SUB_HIGHLIGHT, ZZ_SUB_UNIT, ZZ_SUB_CLEAR };
+#define ZZ_SUB_HOST        2            /* CONFIG's source: units from Ambiance */
+#define ZZ_SUB_FORCED_ONLY (1UL << 0)   /* CONFIG: only forced DVD units shown */
+#define ZZ_SUB_HOLD_LAST   (1UL << 1)   /* CONFIG: the last picture kept, for REFRESH */
+#define ZZ_SUB_HL_OFF      (1UL << 0)   /* HIGHLIGHT: none */
+#define ZZ_SUB_REPLACE     (1UL << 0)   /* UNIT: the units queued dropped first */
+#define ZZ_SUB_DVD         1            /* UNIT's format: a DVD subpicture unit */
+/* status page 7's flags */
+#define ZZ_SUBS_CONFIGURED (1UL << 0)
+#define ZZ_SUBS_SHOWING    (1UL << 1)
+#define ZZ_SUBS_HIGHLIGHT  (1UL << 2)
+#define ZZ_SUBS_HELD       (1UL << 3)
+#define ZZ_SUBS_NOT_DRAWN  (1UL << 4)   /* the card's software compositor: nothing drawn */
+#define ZZ_SUBS_NOMEM      (1UL << 5)
+#define ZZ_SUBS_PTS_UNKNOWN (1UL << 6)
+/* The layer there: the video service has its two opcodes (17 or more);
+ * asked once a run, logged once. */
+BOOL zz_sub_there(void);
+/* One of its commands (ZZ_SUB_*), its ten words; BUSY: full, nothing
+ * changed, again later. */
+int zz_sub(ULONG session, ULONG cmd, const ULONG *a);
+/* The last picture shown again with the layer as it is now (HOLD_LAST). */
+int zz_refresh(ULONG session, struct ZzMain *r);
+/* Status page 7: its flags and four values. */
+int zz_sub_status(ULONG session, ULONG *flags, ZzU64 *v);     /* the audio's first PTS */
 
 #endif
