@@ -4651,17 +4651,31 @@ static void cs_log(const char *what, int s)
     }
 }
 
+/* The card's layer scaled by averaging (FILTER): its subtitles and buttons
+ * kept whole where they are drawn smaller than the disc's 720-wide picture
+ * (a half-size overlay, a 352-wide film, a scaled output); the same where
+ * not. Firmware before 3.0.0-rc1 refuses it: then without, this run. */
+static BOOL filter_refused;
+
 static BOOL cs_config(void)
 {
     ULONG a[10];
     int s;
     memset(a, 0, sizeof(a));
     a[0] = ZZ_SUB_HOST;
-    a[2] = (cs.forced ? ZZ_SUB_FORCED_ONLY : 0) | (cs.menu ? ZZ_SUB_HOLD_LAST : 0);
+    a[2] = (cs.forced ? ZZ_SUB_FORCED_ONLY : 0) | (cs.menu ? ZZ_SUB_HOLD_LAST : 0) |
+           (filter_refused ? 0 : ZZ_SUB_FILTER);
     /* (the disc's subpictures are placed on a 720-wide picture of its
      * height, whatever the film's width: 704, 352) */
     a[3] = (720UL << 16) | (ULONG)(st.v_h <= 288 ? st.v_h * 2 : st.v_h);
     s = zz_sub(cs.session, ZZ_SUB_CONFIG, a);
+    if (s == ZZ_UNSUPPORTED && (a[2] & ZZ_SUB_FILTER)) {
+        filter_refused = TRUE;
+        amb_log("video", "the card's subtitles: no averaged scaling on this firmware (FILTER), "
+                         "the nearest pixel instead");
+        a[2] &= ~ZZ_SUB_FILTER;
+        s = zz_sub(cs.session, ZZ_SUB_CONFIG, a);
+    }
     if (s == ZZ_BUSY)
         return FALSE;
     cs.config_due = FALSE;

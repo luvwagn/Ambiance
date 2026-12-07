@@ -103,6 +103,8 @@ enum { ZZ_SUB_CONFIG = 1, ZZ_SUB_CLUT, ZZ_SUB_HIGHLIGHT, ZZ_SUB_UNIT, ZZ_SUB_CLE
 #define ZZ_SUB_HOST        2            /* CONFIG's source: units from Ambiance */
 #define ZZ_SUB_FORCED_ONLY (1UL << 0)   /* CONFIG: only forced DVD units shown */
 #define ZZ_SUB_HOLD_LAST   (1UL << 1)   /* CONFIG: the last picture kept, for REFRESH */
+#define ZZ_SUB_FILTER      (1UL << 2)   /* CONFIG: scaled by averaging, not the nearest pixel
+                                         * (firmware 3.0.0-rc1 on; before, UNSUPPORTED) */
 #define ZZ_SUB_HL_OFF      (1UL << 0)   /* HIGHLIGHT: none */
 #define ZZ_SUB_REPLACE     (1UL << 0)   /* UNIT: the units queued dropped first */
 #define ZZ_SUB_DVD         1            /* UNIT's format: a DVD subpicture unit */
