@@ -300,6 +300,21 @@ static void lib_log(APTR h, LONG level, CONST_STRPTR line)
         amb_log("dvd", (const char *)line);
 }
 
+/* A film's subpicture stream and colour table, followed as the disc
+ * changes them (for the card's own layer: dvdplay_subs). */
+static void film_sub_event(struct DvdPlay *dp, LONG e, const struct DvdEvent *ev)
+{
+    if (e == DVDE_SPU_STREAM) {
+        dp->spu = ev->spu_wide >= 0 ? (ev->spu_wide & 31) : -1;
+        dp->spu_forced = ev->spu_wide >= 0 && (ev->spu_wide & 0x80);
+    } else if (e == DVDE_CLUT) {
+        Forbid();
+        memcpy(dp->clut, ev->clut, sizeof(dp->clut));
+        dp->clut_seq++;
+        Permit();
+    }
+}
+
 /* Up to the film's first pack (kept in blk, given first): what comes
  * before it (the title's start, stream and palette changes) taken in. */
 static BOOL prime(struct DvdPlay *dp)
@@ -319,6 +334,7 @@ static BOOL prime(struct DvdPlay *dp)
             }
             return TRUE;
         }
+        film_sub_event(dp, e, &ev);
         if (e == DVDE_STILL)
             DvdSkip(dp->dvd, DVDSKIP_STILL);
         else if (e == DVDE_WAIT)
@@ -510,6 +526,7 @@ static struct DvdPlay *open_disc(struct DvdDisc *disc, const char *name, const c
         return NULL;
     }
     dp->disc = disc;
+    dp->spu = -1;                           /* (no subpicture stream till the disc says one) */
     if (!DvdNavBase && !(DvdNavBase = amb_open_own_lib(DVDNAVLIB_NAME, DVDNAVLIB_VERSION))) {
         fail(err, errlen, _("DVDs need dvdnav.library (in Ambiance's Libs)"));
         dvdplay_close(dp);
@@ -1036,6 +1053,12 @@ LONG dvdplay_spu(struct DvdPlay *dp, BOOL *forced_only)
     return dp->nav ? dp->spu : -1;
 }
 
+LONG dvdplay_subs(struct DvdPlay *dp, BOOL *forced_only)
+{
+    *forced_only = dp->spu_forced;
+    return dp->spu;
+}
+
 const ULONG *dvdplay_clut(struct DvdPlay *dp, ULONG *seq)
 {
     *seq = dp->clut_seq;
@@ -1095,6 +1118,10 @@ LONG dvdplay_read(struct DvdPlay *dp, volatile UBYTE *dst, LONG max)
             break;
         case DVDE_STOP:
             dp->ended = TRUE;
+            break;
+        case DVDE_SPU_STREAM:
+        case DVDE_CLUT:
+            film_sub_event(dp, e, &ev);
             break;
         case DVDE_ERROR: {
             char m[200];

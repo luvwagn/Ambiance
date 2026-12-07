@@ -915,6 +915,9 @@ void st_video_half(int mode);
  * NULL if the CPU can here, else why not. */
 void st_ac3_by_cpu(BOOL on);
 BOOL st_ac3_by_cpu_on(void);
+/* The card's subpicture layer said it drew nothing (its software
+ * compositor: NOT_DRAWN) during this run: a DVD's menus by the CPU. */
+BOOL st_layer_blind(void);
 const char *st_ac3_cpu_why(void);
 void st_pause(BOOL on);
 void st_volume(int v);

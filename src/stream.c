@@ -41,6 +41,7 @@
 #include "vprobe.h"
 #include "dvdplay.h"
 #include "spu.h"
+#include "subcard.h"
 #include "video.h"
 #include <libraries/ac3.h>
 #include <proto/ac3.h>
@@ -2714,6 +2715,13 @@ BOOL st_ac3_by_cpu_on(void)
     return ac3_by_cpu;
 }
 
+static BOOL layer_blind;                    /* (the card's layer drew nothing: NOT_DRAWN) */
+
+BOOL st_layer_blind(void)
+{
+    return layer_blind;
+}
+
 /* Whether the CPU can decode AC3 here: NULL if so, else why not. */
 const char *st_ac3_cpu_why(void)
 {
@@ -4605,10 +4613,338 @@ out:
  * given before its first picture at most, else it is packed as it goes
  * after all (a stream the card's reading finds nothing in) */
 #define V_TS_NOPIC (4UL * 1024 * 1024)
-enum { V_PLAYED, V_REPACK };
+enum { V_PLAYED, V_REPACK, V_PART };
 static int ts_refused;                      /* the card's Begin's status, refused for a transport stream */
 static char ts_bad[256];                    /* the film whose own reading by the card came to nothing */
 static BOOL ts_said;                        /* (the card's taking them logged once) */
+
+/* ---- a DVD's subtitles drawn by the card itself (its subpicture layer,
+ * firmware pull request 360; zz_sub_there). The subpicture units go to
+ * the card as the disc has them, timed by the stream's own PTS, with the
+ * disc's colour table; the card blends them into its pictures, on the
+ * overlay as they are presented. Its times restarting (a new cell): the
+ * units read after that wait until the card says its pictures got there
+ * (DECODE's PTS_JUMP), then go after a CLEAR, so none is taken as due at
+ * once. Without the layer a film plays without them, as before. */
+#define CS_BUF 65536                        /* a unit's most (its size word's) */
+static struct CardSub {
+    struct SubCard *sc;
+    struct ZzBuf buf;                       /* the units and colour tables to the card */
+    ULONG session, seg;                     /* seg: the run of times the card's pictures are in */
+    ULONG clut_seq, clut_run;               /* (the colour table sent; the run a change is due in) */
+    ScPts clut_at;
+    BOOL clut_due, clut_timed, forced, config_due, pictured, checked;
+    BOOL menu;                              /* a menu: the last picture kept (REFRESH) */
+    ULONG hl_seq;                           /* (the button's highlight sent) */
+    BOOL hl_due;
+    ULONG sent, busy, failed, jumps, cleared, shown, hls, refreshes;
+} cs;
+
+static BOOL cs_highlight(void);
+
+static void cs_log(const char *what, int s)
+{
+    char m[120];
+    if (cs.failed++ < 3) {
+        sprintf(m, "the card's subtitles: %s refused (%s)", what, zz_name(s));
+        amb_log("video", m);
+    }
+}
+
+/* The card's layer scaled by averaging (FILTER): its subtitles and buttons
+ * kept whole where they are drawn smaller than the disc's 720-wide picture
+ * (a half-size overlay, a 352-wide film, a scaled output); the same where
+ * not. Firmware before 3.0.0-rc1 refuses it: then without, this run. */
+static BOOL filter_refused;
+
+static BOOL cs_config(void)
+{
+    ULONG a[10];
+    int s;
+    memset(a, 0, sizeof(a));
+    a[0] = ZZ_SUB_HOST;
+    a[2] = (cs.forced ? ZZ_SUB_FORCED_ONLY : 0) | (cs.menu ? ZZ_SUB_HOLD_LAST : 0) |
+           (filter_refused ? 0 : ZZ_SUB_FILTER);
+    /* (the disc's subpictures are placed on a 720-wide picture of its
+     * height, whatever the film's width: 704, 352) */
+    a[3] = (720UL << 16) | (ULONG)(st.v_h <= 288 ? st.v_h * 2 : st.v_h);
+    s = zz_sub(cs.session, ZZ_SUB_CONFIG, a);
+    if (s == ZZ_UNSUPPORTED && (a[2] & ZZ_SUB_FILTER)) {
+        filter_refused = TRUE;
+        amb_log("video", "the card's subtitles: no averaged scaling on this firmware (FILTER), "
+                         "the nearest pixel instead");
+        a[2] &= ~ZZ_SUB_FILTER;
+        s = zz_sub(cs.session, ZZ_SUB_CONFIG, a);
+    }
+    if (s == ZZ_BUSY)
+        return FALSE;
+    cs.config_due = FALSE;
+    if (s != ZZ_OK)
+        cs_log("its set-up", s);
+    return s == ZZ_OK;
+}
+
+/* At the session's start: the layer set up, if the card has it and a DVD
+ * plays */
+static void cs_open(ULONG session)
+{
+    BOOL forced;
+    LONG k;
+    char m[120];
+    memset(&cs, 0, sizeof(cs));
+    if (!st.v_dvd || !zz_sub_there())
+        return;
+    cs.session = session;
+    if (zz_alloc(CS_BUF + 64, &cs.buf) != ZZ_OK) {
+        amb_log("video", "no room on the card for its subtitles: played without them");
+        return;
+    }
+    if (!(cs.sc = sc_new())) {
+        zz_free(&cs.buf);
+        return;
+    }
+    k = dvdplay_subs(st.v_dvd, &forced);
+    cs.forced = forced;
+    dvdplay_clut(st.v_dvd, &cs.clut_seq);
+    cs.clut_due = TRUE;                     /* (the disc's table from the first picture) */
+    if (dvdplay_is_nav(st.v_dvd)) {
+        struct DvdNow now;
+        dvdplay_now(st.v_dvd, &now);
+        cs.menu = now.menu;
+        cs.hl_seq = ~0UL;
+        cs.hl_due = TRUE;                   /* (its button's highlight, if any, from the first) */
+    }
+    sc_stream(cs.sc, k);
+    sc_changed(cs.sc);
+    if (!cs_config()) {
+        sc_free(cs.sc);
+        zz_free(&cs.buf);
+        memset(&cs, 0, sizeof(cs));
+        return;
+    }
+    sprintf(m, "its %s drawn by the card: stream %ld%s", cs.menu ? "menu's buttons" : "subtitles",
+            (long)k, k < 0 ? " (none)" : forced ? ", forced ones only" : "");
+    amb_log("video", m);
+}
+
+/* n bytes of whole packs just put at b for the card: its subpicture units
+ * taken, the disc's changes of stream and colours noted */
+static void cs_tap(const volatile UBYTE *b, ULONG n)
+{
+    BOOL forced;
+    LONG k;
+    ULONG q;
+    if (!cs.sc)
+        return;
+    k = dvdplay_subs(st.v_dvd, &forced);
+    sc_stream(cs.sc, k);
+    if (forced != cs.forced) {
+        cs.forced = forced;
+        cs.config_due = TRUE;
+    }
+    sc_tap(cs.sc, b, n);
+    dvdplay_clut(st.v_dvd, &q);
+    if (q != cs.clut_seq) {
+        cs.clut_seq = q;
+        cs.clut_due = TRUE;
+        cs.clut_run = sc_segment(cs.sc);
+        cs.clut_timed = cs.pictured && sc_chunk_pts(cs.sc, &cs.clut_at);
+    }
+}
+
+/* What is due sent: its set-up, a new stream's CLEAR, its colours, the
+ * units of the run the card's pictures are in */
+static void cs_send(void)
+{
+    ULONG a[10];
+    const struct ScUnit *u;
+    int s;
+    if (!cs.sc)
+        return;
+    if (cs.config_due && !cs_config())
+        return;
+    if (sc_changed(cs.sc)) {
+        memset(a, 0, sizeof(a));
+        if ((s = zz_sub(cs.session, ZZ_SUB_CLEAR, a)) != ZZ_OK)
+            cs_log("a new stream's clearing", s);
+        cs.cleared++;
+    }
+    if (cs.clut_due && cs.clut_run <= cs.seg) {
+        const ULONG *clut = dvdplay_clut(st.v_dvd, &cs.clut_seq);
+        volatile ULONG *d = (volatile ULONG *)(cs.buf.data + CS_BUF);
+        int i;
+        for (i = 0; i < 16; i++)
+            d[i] = clut[i];                 /* (0x00YYCrCb, big-endian as the card reads it) */
+        memset(a, 0, sizeof(a));
+        a[0] = cs.buf.handle;
+        a[1] = CS_BUF;
+        a[2] = cs.clut_timed && cs.clut_run == cs.seg ? (ULONG)(cs.clut_at >> 32) : 0xFFFFFFFFUL;
+        a[3] = cs.clut_timed && cs.clut_run == cs.seg ? (ULONG)cs.clut_at : 0xFFFFFFFFUL;
+        s = zz_sub(cs.session, ZZ_SUB_CLUT, a);
+        if (s == ZZ_BUSY) {
+            cs.busy++;
+            return;
+        }
+        if (s != ZZ_OK)
+            cs_log("its colours", s);
+        cs.clut_due = FALSE;
+    }
+    cs_highlight();                         /* (a menu's button, moved to or the disc's) */
+    while ((u = sc_peek(cs.sc)) && u->seg <= cs.seg) {
+        if (u->seg == cs.seg) {
+            CopyMem(u->data, (APTR)cs.buf.data, u->len);
+            memset(a, 0, sizeof(a));
+            a[0] = cs.buf.handle;
+            a[2] = u->len;
+            a[3] = ZZ_SUB_DVD;
+            a[4] = u->has_pts ? (ULONG)(u->pts >> 32) : 0xFFFFFFFFUL;
+            a[5] = u->has_pts ? (ULONG)u->pts : 0xFFFFFFFFUL;
+            s = zz_sub(cs.session, ZZ_SUB_UNIT, a);
+            if (s == ZZ_BUSY) {
+                cs.busy++;
+                return;                     /* (the card's four in use: later) */
+            }
+            if (s == ZZ_OK)
+                cs.sent++;
+            else
+                cs_log("a subtitle", s);
+        }
+        sc_pop(cs.sc);
+    }
+}
+
+/* A menu's button highlighted (the disc's own, or the one the viewer moved
+ * to): from the next picture, or now, on a still (REFRESH). Its colours
+ * and contrasts as the card takes them: value v's nibble at bits 4v of
+ * each half, colours above. TRUE if the card took it. */
+static BOOL cs_highlight(void)
+{
+    struct SpuHl hl;
+    ULONG q, a[10];
+    int s, i;
+    if (!cs.sc || !dvdplay_is_nav(st.v_dvd))
+        return FALSE;
+    q = dvdplay_highlight(st.v_dvd, &hl);
+    if (q == cs.hl_seq && !cs.hl_due)
+        return FALSE;
+    memset(a, 0, sizeof(a));
+    if (!hl.on) {
+        a[7] = ZZ_SUB_HL_OFF;
+    } else {
+        ULONG col = 0, con = 0;
+        for (i = 3; i >= 0; i--) {
+            col = col << 4 | (hl.col[i] & 15);
+            con = con << 4 | (hl.alpha[i] & 15);
+        }
+        a[0] = (ULONG)hl.x0 << 16 | hl.x1;
+        a[1] = (ULONG)hl.y0 << 16 | hl.y1;
+        a[2] = col << 16 | con;
+        a[3] = a[4] = a[5] = a[6] = 0xFFFFFFFFUL;  /* (from the next picture, till another) */
+    }
+    s = zz_sub(cs.session, ZZ_SUB_HIGHLIGHT, a);
+    if (s == ZZ_BUSY) {
+        cs.busy++;
+        return FALSE;
+    }
+    cs.hl_seq = q;
+    cs.hl_due = FALSE;
+    if (s != ZZ_OK) {
+        cs_log("a button's highlight", s);
+        return FALSE;
+    }
+    cs.hls++;
+    return TRUE;
+}
+
+/* On a still: the button's highlight changed, the picture shown again
+ * with it (the card's copy of it, HOLD_LAST) */
+static void cs_still(void)
+{
+    struct ZzMain r;
+    int s;
+    if (!cs_highlight() || !cs.menu)
+        return;
+    s = zz_refresh(cs.session, &r);
+    if (s == ZZ_OK)
+        cs.refreshes++;
+    else if (s != ZZ_BUSY)
+        cs_log("the still shown again", s);
+    else
+        cs.hl_due = TRUE;                   /* (again next time round) */
+}
+
+/* A picture decoded: its PTS restarting, the next run's units go (after
+ * a CLEAR) before it is presented */
+static void cs_decoded(ULONG flags)
+{
+    const struct ScUnit *u;
+    ULONG a[10];
+    int s;
+    if (!cs.sc || !(flags & ZZ_R_PTS_JUMP))
+        return;
+    cs.jumps++;
+    u = sc_peek(cs.sc);
+    if (!(u && u->seg > cs.seg) && sc_segment(cs.sc) <= cs.seg)
+        return;                             /* (no new run read: a jump the disc's times do not show) */
+    cs.seg++;
+    memset(a, 0, sizeof(a));
+    if ((s = zz_sub(cs.session, ZZ_SUB_CLEAR, a)) != ZZ_OK)
+        cs_log("a new part's clearing", s);
+    cs.cleared++;
+    cs_send();
+}
+
+/* A picture presented: whether the card could draw its subtitles at all,
+ * asked once (its software compositor cannot) */
+static void cs_presented(ULONG flags)
+{
+    ULONG f;
+    ZzU64 v[4];
+    char m[200];
+    if (!cs.sc)
+        return;
+    cs.pictured = TRUE;
+    if (!(flags & ZZ_R_SUB_SHOWN))
+        return;
+    cs.shown++;
+    if (cs.checked)
+        return;
+    cs.checked = TRUE;
+    if (zz_sub_status(cs.session, &f, v) == ZZ_OK) {
+        sprintf(m, "the card's %s: the first shown at %lu ms%s (layer %08lx)",
+                cs.menu ? "menu buttons" : "subtitles", (unsigned long)((v[1] & 0x1FFFFFFFFULL) / 90),
+                (f & ZZ_SUBS_NOT_DRAWN) ? ", but not drawn: its software compositor cannot" : "",
+                (unsigned long)f);
+        amb_log("video", m);
+        if (f & ZZ_SUBS_NOT_DRAWN) {
+            /* a menu's buttons unseen: the disc again by the CPU (anim.c);
+             * its subtitles: the film on without them */
+            layer_blind = TRUE;
+            if (cs.menu)
+                fail("the card cannot draw this DVD's menus on this screen");
+        }
+    }
+}
+
+static void cs_close(void)
+{
+    char m[300];
+    ULONG units, dropped, bad;
+    if (!cs.sc)
+        return;
+    sc_counts(cs.sc, &units, &dropped, &bad);
+    sprintf(m, "its subpictures by the card: %lu units read, %lu sent, %lu shown on pictures, %lu "
+               "dropped (too many ahead), %lu not units; %lu times busy, %lu jumps, %lu clears; "
+               "%lu highlights, %lu stills redrawn",
+            (unsigned long)units, (unsigned long)cs.sent, (unsigned long)cs.shown,
+            (unsigned long)dropped, (unsigned long)bad, (unsigned long)cs.busy,
+            (unsigned long)cs.jumps, (unsigned long)cs.cleared, (unsigned long)cs.hls,
+            (unsigned long)cs.refreshes);
+    amb_log("video", m);
+    sc_free(cs.sc);
+    zz_free(&cs.buf);
+    memset(&cs, 0, sizeof(cs));
+}
 
 /* One go at a video on the card: card, a transport stream given to it as
  * it is (it reads it itself). V_REPACK: that came to nothing before its
@@ -4629,6 +4965,15 @@ static int video_go(BOOL card)
     BOOL held_now = FALSE, in_eof = FALSE, eof_sent = FALSE, done = FALSE, on = FALSE;
     BOOL out_paused = FALSE, sound = st.v_mp2, said_audio = FALSE, sys_seen = FALSE;
     BOOL csound = FALSE;                    /* its AC3 decoded by the CPU (the card given none) */
+    /* a DVD's own navigation (its menus, the card drawing their buttons):
+     * each part up to a jump, a wait or a still is a session of its own;
+     * part_end: what its reading stopped for. A still: its last picture
+     * stands, the session kept for the card to show it again as the
+     * buttons change. */
+    BOOL nav = st.v_dvd && dvdplay_is_nav(st.v_dvd), still_on = FALSE;
+    int part_end = DVDP_NONE;
+    LONG still_s = 0;
+    ULONG still_t0 = 0, n_wait = 0;
     int s;
     char m[200];
     memset(&in, 0, sizeof(in));
@@ -4691,6 +5036,7 @@ static int video_go(BOOL card)
         goto out;
     }
     session = r.session;
+    cs_open(session);
     if (st.v_ts && !card && (ts_refused == ZZ_UNSUPPORTED || ts_refused == ZZ_BAD_REQUEST) &&
         !zz_ts_no) {
         /* refused as a transport stream, taken packed: its firmware's way
@@ -4739,6 +5085,39 @@ static int video_go(BOOL card)
             out_start();
             out_paused = FALSE;
         }
+        /* a DVD's menus: what the viewer asked done; a jump they asked for
+         * (or one from a still) at once, what was given let go; a still
+         * standing till its time is up or a button is pressed, its
+         * picture shown again as the highlight moves */
+        if (nav) {
+            BOOL user = FALSE;
+            int pe;
+            LONG ss = 0;
+            dvdplay_service(st.v_dvd);
+            if (still_on)
+                dvdplay_poll(st.v_dvd);
+            pe = dvdplay_pending(st.v_dvd, &ss, &user);
+            if (pe == DVDP_HOP && (user || still_on)) {
+                dvdplay_go(st.v_dvd);
+                ret = V_PART;
+                goto out;
+            }
+            if (still_on) {
+                if (pe != DVDP_STILL) {
+                    if (pe == DVDP_WAIT)
+                        dvdplay_go(st.v_dvd);
+                    if (pe != DVDP_END)
+                        ret = V_PART;       /* (on by itself: the next part) */
+                    break;
+                }
+                cs_still();
+                if (still_s != 255 && time_ms() - still_t0 >= (ULONG)still_s * 1000) {
+                    dvdplay_go(st.v_dvd);   /* its time up: on */
+                    ret = V_PART;
+                    break;
+                }
+            }
+        }
         /* the file to the card, while it takes it */
         {
             int k;
@@ -4757,12 +5136,28 @@ static int video_go(BOOL card)
                         fail(_("The file could not be read"));
                         goto out;
                     }
-                    if (n == 0)
+                    if (n == 0 && nav &&
+                        dvdplay_pending(st.v_dvd, NULL, NULL) == DVDP_WAIT) {
+                        /* a wait (what was given shown first): on at once,
+                         * the same session. A still that follows, most
+                         * often with no picture of its own, then ends this
+                         * part with its pictures in it, for the card to
+                         * show again (its copy, REFRESH). */
+                        dvdplay_go(st.v_dvd);
+                        n_wait++;
+                        continue;
+                    }
+                    if (n == 0) {
                         in_eof = TRUE;
+                        if (nav)            /* (a jump, a still: this part's end) */
+                            part_end = dvdplay_pending(st.v_dvd, &still_s, NULL);
+                    }
                     if (n > 0 && !st.v_es && !st.v_ts && !sys_seen)
                         sys_seen = sys_fix(in.data, (ULONG)n);
                     if (n > 0 && csound)
                         a3_tap(in.data, (ULONG)n);
+                    if (n > 0 && st.v_dvd)
+                        cs_tap(in.data, (ULONG)n);
                     if (n > 0) {
                         st.v_bytes += (ULONG)n;
                         fed += (ULONG)n;
@@ -4809,6 +5204,7 @@ static int video_go(BOOL card)
                 }
             }
         }
+        cs_send();                          /* (a DVD's subtitles to the card's layer) */
         /* its sound, from the card's ring into the FIFO */
         if (sound) {
             s = zz_audio_read(session, ack, &au);
@@ -4962,6 +5358,7 @@ static int video_go(BOOL card)
                 held = r;
                 held_now = TRUE;
                 held_at = time_ms();
+                cs_decoded(r.flags);
                 busy = TRUE;
                 if (r.rate_num && r.rate_den) {
                     period = (ULONG)((90000ULL * r.rate_den + r.rate_num / 2) / r.rate_num);
@@ -5060,6 +5457,8 @@ static int video_go(BOOL card)
                 fail(m);
                 goto out;
             }
+            if (op == ZZ_PRESENT)
+                cs_presented(r.flags);
             if (op == ZZ_DISCARD && !st.v_hidden) {
                 st.v_dropped++;
                 run++;
@@ -5072,8 +5471,25 @@ static int video_go(BOOL card)
             held_now = FALSE;
             busy = TRUE;
         }
-        if (done && !held_now)
+        if (done && !held_now) {
+            /* a DVD's part over: a still stands (its last picture shown);
+             * a jump or a wait on to the next part */
+            if (nav && part_end == DVDP_STILL) {
+                if (!still_on) {
+                    still_on = TRUE;
+                    still_t0 = time_ms();
+                    cs.hl_due = TRUE;       /* (its button's highlight on the still) */
+                    cs_still();
+                }
+                v_wait(20000);
+                continue;
+            }
+            if (nav && part_end == DVDP_HOP) {
+                dvdplay_go(st.v_dvd);
+                ret = V_PART;
+            }
             break;
+        }
         if (!busy)
             v_wait(3000);
     }
@@ -5089,6 +5505,12 @@ static int video_go(BOOL card)
             (unsigned long)st.v_shown, (unsigned long)st.v_dropped, (unsigned long)st.underruns,
             (unsigned long)pcm_frames, csound ? "the CPU's AC3" : "the card", (unsigned long)pcm_peak);
     amb_log("video", m);
+    if (nav) {
+        sprintf(m, "a DVD's part: ended by %s, %lu waits gone on from",
+                part_end == DVDP_HOP ? "a jump" : part_end == DVDP_STILL ? "a still"
+                : part_end == DVDP_END ? "the disc's end" : "the viewer", (unsigned long)n_wait);
+        amb_log("video", m);
+    }
     if (csound) {
         sprintf(m, "its AC3 by the CPU: %lu frames decoded, %lu of them bad, %lu bytes lost (too far "
                    "ahead), %lu left",
@@ -5113,6 +5535,7 @@ static int video_go(BOOL card)
         amb_log("video", m);
     }
 out:
+    cs_close();
     if (session) {
         /* its held picture let go, then closed: busy until the card has
          * handed its last picture to the overlay (a tick between tries);
@@ -5176,8 +5599,33 @@ static void video_run(void)
                 card ? "read by the card itself (container 3)" : "packed as it goes: ", card ? "" : why);
         amb_log("video", m);
     }
-    if (video_go(card) != V_REPACK)
-        return;
+    {
+        int r, parts = 0;
+        while ((r = video_go(card)) == V_PART && !st.quit) {
+            /* a DVD's next part (after a jump, a wait, a still): a session
+             * of its own, its size and sound the disc's there (a menu's
+             * may not be its titles') */
+            struct VProbe v;
+            memset(&v, 0, sizeof(v));
+            dvdplay_probe(st.v_dvd, &v);
+            if (st.started)
+                out_stop();
+            st.f_out = st.f_in;
+            st.range_from = 0;
+            st.v_w = v.w;
+            st.v_h = v.h;
+            st.v_ac3 = v.ac3;                    /* (as st_start_dvd sets them) */
+            st.v_mp2 = v.ac3 || v.mp2;
+            st.v_ac3cpu = v.ac3 && ac3_by_cpu;
+            if (++parts <= 3 || parts % 50 == 0) {
+                sprintf(m, "a DVD's part %ld: %ld x %ld, %s", (long)parts + 1, (long)st.v_w,
+                        (long)st.v_h, st.v_ac3 ? "AC-3" : st.v_mp2 ? "MPEG sound" : "no sound");
+                amb_log("video", m);
+            }
+        }
+        if (r != V_REPACK)
+            return;
+    }
     if (!ts_refused)
         amb_strlcpy(ts_bad, st.url, sizeof(ts_bad));   /* (its seeks packed too) */
     st.f_in = st.f_out;                     /* (any sound the card gave meanwhile: not played) */
