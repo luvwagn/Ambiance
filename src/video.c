@@ -51,6 +51,7 @@ static BOOL vo_off;                     /* the CPU's pictures not to go on it (S
 static ULONG vo_opens;                  /* times opened (a new one's memory is not the last's) */
 static struct BitMap *vo_bm;            /* its picture's memory, locked (vo_lock) */
 static LONG vo_lk;
+static BOOL vo_tight_rows;             /* the ZZ9000's PIP uses the BitMap stride */
 /* The overlay's window and its memory, one task at a time: the UI opens,
  * moves and closes it; the background playback process writes the CPU's
  * pictures straight onto it (vo_lock: held until vo_unlock). */
@@ -146,6 +147,16 @@ static BOOL pip_move(struct Window *w, LONG x, LONG y, LONG dw, LONG dh)
     return t < 25;
 }
 
+/* ZZ9000 scans out the bitmap's tight YUV rows. LockBitMap can still report
+ * the padded allocation pitch for the same memory. */
+static LONG pip_pitch(const struct BitMap *bm, const struct RenderInfo *ri, ULONG width)
+{
+    if (vo_tight_rows && bm->Planes[0] == ri->Memory &&
+        bm->BytesPerRow == width * 2 && ri->BytesPerRow >= bm->BytesPerRow)
+        return bm->BytesPerRow;
+    return ri->BytesPerRow;
+}
+
 /* The overlay's picture black (YUV 16, 128, 128) until its first comes:
  * opened, its memory holds zeros, which YUV shows green, for as long as
  * the first picture takes (a DVD's, a second or so). */
@@ -153,19 +164,20 @@ static void pip_black(struct Window *w, const struct VProbe *v)
 {
     struct BitMap *bm = NULL;
     struct RenderInfo ri;
-    LONG lk;
+    LONG lk, pitch;
     ULONG y, x, n;
     p96PIP_GetTags(w, P96PIP_SourceBitMap, (ULONG)&bm, TAG_DONE);
     if (!bm)
         return;
     memset(&ri, 0, sizeof(ri));
     lk = p96LockBitMap(bm, (UBYTE *)&ri, sizeof(ri));
-    if (ri.Memory && ri.BytesPerRow > 0) {
+    pitch = pip_pitch(bm, &ri, (ULONG)v->w);
+    if (ri.Memory && pitch > 0) {
         n = (ULONG)v->w / 2;                /* two pixels a longword: Y0 Cb Y1 Cr */
-        if (n * 4 > (ULONG)ri.BytesPerRow)
-            n = (ULONG)ri.BytesPerRow / 4;
+        if (n * 4 > (ULONG)pitch)
+            n = (ULONG)pitch / 4;
         for (y = 0; y < (ULONG)v->h; y++) {
-            ULONG *o = (ULONG *)((UBYTE *)ri.Memory + y * (ULONG)ri.BytesPerRow);
+            ULONG *o = (ULONG *)((UBYTE *)ri.Memory + y * (ULONG)pitch);
             for (x = 0; x < n; x++)
                 o[x] = 0x10801080UL;
         }
@@ -193,6 +205,8 @@ static struct Window *pip_open(struct Screen *scr, BOOL pub, const struct VProbe
                         WA_Activate, FALSE, WA_RMBTrap, TRUE, WA_IDCMP, IDCMP_MOUSEBUTTONS,
                         TAG_DONE);
     if (w) {
+        const char *board = (const char *)p96GetModeIDAttr(GetVPModeID(&scr->ViewPort), P96IDA_BOARDNAME);
+        vo_tight_rows = board && !strcmp(board, "ZZ9000");
         pip_black(w, v);
         amb_log("video", "its overlay opened (black): placing it");
     }
@@ -472,6 +486,7 @@ UBYTE *vo_lock(ULONG *bpr)
 {
     struct RenderInfo ri;
     struct BitMap *bm = NULL;
+    LONG pitch;
     vo_take();                              /* (held until vo_unlock: whichever task) */
     if (!vo_win || vo_bm) {
         vo_give();
@@ -484,20 +499,21 @@ UBYTE *vo_lock(ULONG *bpr)
     }
     memset(&ri, 0, sizeof(ri));
     vo_lk = p96LockBitMap(bm, (UBYTE *)&ri, sizeof(ri));
+    pitch = pip_pitch(bm, &ri, (ULONG)vo_v.w);
     if (vo_logged < 1) {
         char m[120];
         sprintf(m, "its overlay's memory: %08lx, %ld bytes a row, format %ld", (unsigned long)ri.Memory,
-                (long)ri.BytesPerRow, (long)ri.RGBFormat);
+                (long)pitch, (long)ri.RGBFormat);
         amb_log("video", m);
         vo_logged = 1;
     }
-    if (!ri.Memory || ri.BytesPerRow <= 0) {
+    if (!ri.Memory || pitch <= 0) {
         p96UnlockBitMap(bm, vo_lk);
         vo_give();
         return NULL;
     }
     vo_bm = bm;
-    *bpr = (ULONG)ri.BytesPerRow;
+    *bpr = (ULONG)pitch;
     return (UBYTE *)ri.Memory;
 }
 
