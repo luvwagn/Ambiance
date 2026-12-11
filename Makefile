@@ -354,6 +354,7 @@ check-syscalls: $(SRCS) src/amb.h build/ac3probe.h $(ZZ9K_SDK_STAMP)
 	@set -e; for f in $(SRCS); do \
 		$(CC) $(CFLAGS) $$( [ $$f = src/zz9k.c ] && echo '$(ZZ9K_CFLAGS)' ) \
 		  -S -o $(ASM_DIR)/$$(basename $$f .c).s $$f; done
+	@$(PYTHON) tools/check_syscalls.py --selftest
 	@$(PYTHON) tools/check_syscalls.py $(addprefix $(ASM_DIR)/,$(notdir $(SRCS:.c=.s)))
 	@echo "  CHECK OS-call arguments ok"
 
@@ -443,7 +444,9 @@ test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags 
 		&& echo "  CHECK WHDLoad installed from its package (68000, whdinst.c)" || (grep -v WARNING test-whdinst.txt; exit 1)
 	@rm -rf build/songs build/ram && mkdir -p build/ram
 	@$(PYTHON) -I tests/mksongs.py build/songs
-	@cd build && vamos -V Songs:$(abspath build/songs) -V RAM:$(abspath build/ram) test_songs > test-songs.txt \
+	@# 32 KB of stack (Ambiance runs on its own 128 KB): vamos's default 8 KB
+	@# is not enough for GCC 16.2-rc28's frames (dir_lines, nfo_artist_of)
+	@cd build && vamos -s 32 -V Songs:$(abspath build/songs) -V RAM:$(abspath build/ram) test_songs > test-songs.txt \
 		&& echo "  CHECK music files ok" || (cat test-songs.txt; exit 1)
 	@cd build && vamos -C 68020 test_fft > test-fft.txt && grep -q "sine at 3: loudest 3 " test-fft.txt \
 		&& grep -q "sine at 10: loudest 10 " test-fft.txt && grep -q "sine at 31: loudest 31 " test-fft.txt \

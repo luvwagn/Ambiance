@@ -441,16 +441,18 @@ the program, which is the first thing to look at if something misbehaves.
 
 Ambiance builds with [AmigaPorts'
 `m68k-amigaos-gcc`](https://github.com/AmigaPorts/m68k-amigaos-gcc) 16.2
-(16.2-rc24 or later; the continuation of bebbo's amiga-gcc) and its libnix,
+(16.2-rc24 or later, built and tested with rc28; the continuation of
+bebbo's amiga-gcc) and its libnix,
 for the 68020 and up (`-m68020-60`); `src/cpucheck.c` alone is built for the
 68000, so a 68000 or 68010 gets a requester saying so. mpegv.library and
 ac3.library are submodules (`git clone --recursive`, or
 `git submodule update --init`). The
 [amiga-gcc container](https://github.com/reinauer/container-amiga-gcc) has
-the other tools the build and tests use (vamos, lha); its newest image is
-still 16.2-rc23, so put rc24's
-[release](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/tag/v16.2-rc24)
-ahead of it on the `PATH`, as `.github/workflows/ci-build.yml` does.
+the other tools the build and tests use (vamos, lha); its images lag
+AmigaPorts' releases, so put rc28's
+[release](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/tag/v16.2-rc28)
+ahead of it on the `PATH`, as `.github/workflows/ci-build.yml` does (on the
+16.2-rc23 image, whose vamos the tests were written against).
 
 GCC 13.4 is not recommended: it can drop the register arguments of an
 inline OS call when a multiply helper call ends up between them (see
