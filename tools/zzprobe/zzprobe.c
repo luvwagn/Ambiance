@@ -58,10 +58,11 @@
 #include <string.h>
 #include <stdio.h>
 #include "../../src/jdec/jdec.h"
+#include "../../src/jdec/jdec_cpu.h"
 #include "stackcall.h"
 
 /* used: nothing reads it, but Version finds it in the file (unused, it was dropped) */
-static const char __attribute__((used)) version[] = "$VER: zzprobe 1.28 (22.11.2026)";
+static const char __attribute__((used)) version[] = "$VER: zzprobe 1.29 (11.12.2026)";
 
 extern struct ExecBase *SysBase;
 extern struct GfxBase *GfxBase;
@@ -178,6 +179,8 @@ static void machine(void)
             (GfxBase->ChipRevBits0 & GFXF_AA_ALICE) ? "AGA" :
             (GfxBase->ChipRevBits0 & GFXF_HR_AGNUS) ? "ECS" : "OCS",
             (GfxBase->DisplayFlags & PAL) ? "PAL" : "NTSC");
+    sayf(line);
+    sprintf(line, "  jdec: the %s build", jd_build());     /* (src/jdec/jdec_cpu.c) */
     sayf(line);
     sprintf(line, "  Free memory: %ld KB chip, %ld KB fast", (long)(AvailMem(MEMF_CHIP) >> 10),
             (long)(AvailMem(MEMF_FAST) >> 10));
@@ -1336,7 +1339,7 @@ static ULONG run(void *unused)
         dt.dat_StrTime = (STRPTR)clock;
         date[0] = clock[0] = 0;
         DateToStr(&dt);
-        sprintf(line, "======== zzprobe 1.28, %s %s ========", date, clock);
+        sprintf(line, "======== zzprobe 1.29, %s %s ========", date, clock);
         sayf(line);
         machine();
         board();

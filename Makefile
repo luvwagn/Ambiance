@@ -50,7 +50,9 @@ SRCS = src/main.c src/mpgthumb.c src/details.c src/lvhost.c src/gfx.c src/view.c
        src/jpgthumb.c src/shrink.c src/iconify.c src/zz9k.c src/vprobe.c src/video.c src/tspack.c \
        src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
        src/classic/input.c
-OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o build/animdraw68k.o build/c2p68k.o build/pens68k.o build/ham8_68k.o build/jdec.o build/shrink68k.o
+# jdec twice, for the 68060 and for the 68020-68040: see build/jdec060.o
+JDEC_OBJS = build/jdec060.o build/jdec020.o build/jdec_cpu.o
+OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o build/animdraw68k.o build/c2p68k.o build/pens68k.o build/ham8_68k.o $(JDEC_OBJS) build/shrink68k.o
 # AmiSSL 6 as well as 5: src/tls.c compiled again against AmiSSL 6.1's SDK
 # headers (extras/amissl6, Apache 2.0), its functions tls6_; tls.o opens
 # AmiSSL 6 where it is installed, else 5 (nothing of AmiSSL linked in)
@@ -406,11 +408,11 @@ rtgbench: build/rtgbench
 # zzprobe: what a ZZ9000 offers this Amiga (board, libraries, datatypes,
 # the card's own report) and how fast Ambiance's uses of it are
 # (with jdec built in, to time the JPEG decoder alone)
-build/zzprobe: tools/zzprobe/zzprobe.c tools/zzprobe/paths.c tools/zzprobe/stackcall.h src/jdec/jdec.c src/jdec/jdec.h src/shrink.c src/shrink.h build/shrink68k.o \
+build/zzprobe: tools/zzprobe/zzprobe.c tools/zzprobe/paths.c tools/zzprobe/stackcall.h src/jdec/jdec.h src/jdec/jdec_cpu.h $(JDEC_OBJS) src/shrink.c src/shrink.h build/shrink68k.o \
                $(ZZ9K_SDK_STAMP)
 	@mkdir -p build
 	@echo "  CC    $<"
-	@$(CC) -O2 -m68020-60 -mno-bitfield -noixemul -Wall -Wno-pointer-sign $(ZZ9K_CFLAGS) -s -o $@ $< src/jdec/jdec.c build/shrink68k.o -lamiga
+	@$(CC) -O2 -m68020-60 -mno-bitfield -noixemul -Wall -Wno-pointer-sign $(ZZ9K_CFLAGS) -s -o $@ $< $(JDEC_OBJS) build/shrink68k.o -lamiga
 zzprobe: build/zzprobe
 
 # ambbench: real-machine times of Ambiance's 68k code (chip and fast RAM,
@@ -820,10 +822,24 @@ $(SQLIB): build/sqlib/libinit.o src/sqlib/ambsql.c extras/sqlite/libsqlite3.a ex
 # -mno-bitfield: GCC's bfextu for (x >> n) & mask is several cycles and
 # unpaired on a 68060, where a shift and an and pair (m68kprof: the IDCT
 # 19% quicker, the upsampling 16%); no slower on a 68020/030
-build/jdec.o: src/jdec/jdec.c src/jdec/jdec.h
+# Built twice (src/jdec/jdec_cpu.h), jdec_cpu.c calling the one for the CPU:
+# GCC 16.2-rc28 tunes -m68020-60 for the 68060, where it multiplies (x * 3
+# as muls.w #3, 2 cycles there, about 28 on a 68020); -m68030 keeps adds
+# for the 68020/030/040. m68kprof, zzprobe's photos: the 68060's copy 21.2 s
+# (model) against 24.2 s for -m68030's; on a 68020 -m68030's takes 2.8%
+# fewer cycles than -m68020-60's, as rc24's did
+build/jdec060.o: src/jdec/jdec.c src/jdec/jdec.h src/jdec/jdec_cpu.h
+	@mkdir -p build
+	@echo "  CC    $< (68060)"
+	@$(CC) -O2 -m68020-60 -mno-bitfield -noixemul -Wall -Wextra -DJD_CPU=60 -include src/jdec/jdec_cpu.h -c -o $@ $<
+build/jdec020.o: src/jdec/jdec.c src/jdec/jdec.h src/jdec/jdec_cpu.h
+	@mkdir -p build
+	@echo "  CC    $< (68020-68040)"
+	@$(CC) -O2 -m68030 -mno-bitfield -noixemul -Wall -Wextra -DJD_CPU=20 -include src/jdec/jdec_cpu.h -c -o $@ $<
+build/jdec_cpu.o: src/jdec/jdec_cpu.c src/jdec/jdec.h src/jdec/jdec_cpu.h
 	@mkdir -p build
 	@echo "  CC    $<"
-	@$(CC) -O2 $(CPU) -mno-bitfield -noixemul -Wall -Wextra -c -o $@ $<
+	@$(CC) $(CFLAGS) -c -o $@ $<
 
 # ---- Aminet: the upload's readme (build/aminet/AmbianceMC.readme: plain
 # ASCII, its version, 78 characters a line; tools/aminet_readme.py) checked
