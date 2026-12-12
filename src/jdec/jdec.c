@@ -1158,7 +1158,8 @@ void jd_ycc_row(uint8_t *o, const uint8_t *y, const uint8_t *cb, const uint8_t *
                 int32_t n, const uint8_t *cl, const JCol *crt, const JCol *cbt);
 #define JD_S2(x) #x
 #define JD_S(x) JD_S2(x)
-#define JD_SYM JD_S(__USER_LABEL_PREFIX__) "jd_ycc_row"
+/* (the name stringized: jdec_cpu.h renames it in each of Ambiance's two copies) */
+#define JD_SYM JD_S(__USER_LABEL_PREFIX__) JD_S(jd_ycc_row)
 __asm__(
     "\t.text\n\t.even\n\t.globl " JD_SYM "\n" JD_SYM ":\n"
     "\tmovem.l %d2-%d7/%a2-%a6,-(%sp)\n"
