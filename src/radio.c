@@ -85,10 +85,24 @@ static BOOL is_scheme(const char *u, const char *s)
     return !amb_strnicmp(u, s, strlen(s));
 }
 
+/* An item's path (url\t...) the same as url but perhaps for the scheme:
+ * rest is url after its scheme */
+static BOOL url_rest_is(const char *path, const char *rest)
+{
+    if (is_scheme(path, "https://"))
+        path += 8;
+    else if (is_scheme(path, "http://"))
+        path += 7;
+    while (*rest && *path == *rest)
+        path++, rest++;
+    return !*rest && *path == '\t';
+}
+
 static int station_row(struct fill *x, char **f, int n)
 {
     const char *url = col(f, n, x->c_urlr), *codec = col(f, n, x->c_codec);
     char name[96], tags[120], home[160], path[600], tag[24];
+    const char *rest;
     LONG i, br = amb_num(col(f, n, x->c_bitrate));
     if (!url[0])
         url = col(f, n, x->c_url);
@@ -97,12 +111,6 @@ static int station_row(struct fill *x, char **f, int n)
         x->skipped++;
         return 1;
     }
-    for (i = 0; i < x->l->count; i++)       /* the same stream listed twice: once */
-        if (!strncmp(x->l->items[i].path, url, strlen(url)) &&
-            x->l->items[i].path[strlen(url)] == '\t') {
-            x->skipped++;
-            return 1;
-        }
     amb_strlcpy(name, col(f, n, x->c_name), sizeof(name));
     utf8_to_latin1(name);
     squeeze_spaces(name);
@@ -121,6 +129,41 @@ static int station_row(struct fill *x, char **f, int n)
         amb_strlcpy(tag, codec, sizeof(tag));
     if (is_scheme(url, "https://"))
         amb_strlcat(tag, " HTTPS", sizeof(tag));     /* a secure stream (AmiSSL) */
+    /* the same stream listed twice, or the station by both http: and
+     * https: (radiocsv.c): once, by http: where it has it, in the place of
+     * the first listed (the list is by votes) */
+    rest = url + (is_scheme(url, "https://") ? 8 : is_scheme(url, "http://") ? 7 : 0);
+    for (i = 0; i < x->l->count; i++) {
+        struct Item *it = &x->l->items[i];
+        char l_url[600], l_cc[8], *t;
+        int k;
+        LONG l_br = 0;
+        if (amb_stricmp(it->label, name) && !url_rest_is(it->path, rest))
+            continue;                       /* (most: quickly) */
+        amb_strlcpy(l_url, it->path, sizeof(l_url));
+        if ((t = strchr(l_url, '\t')))
+            *t = 0;
+        l_cc[0] = 0;
+        for (t = it->path, k = 0; *t && k < 6; t++)
+            if (*t == '\t' && ++k == 1)
+                amb_strlcpy(l_cc, t + 1, sizeof(l_cc));
+        if ((t = strchr(l_cc, '\t')))
+            *t = 0;
+        if ((t = strrchr(it->path, '\t')))
+            l_br = amb_num(t + 1);
+        switch (radio_same_station(url, name, col(f, n, x->c_cc), br, l_url, it->label, l_cc, l_br)) {
+        case RS_DROP:
+            x->skipped++;
+            return 1;
+        case RS_HTTP: {
+            struct Item n2 = *it;
+            n2.path = path;
+            n2.sortkey = tag;
+            x->skipped++;
+            return list_set(x->l, i, &n2) ? 1 : 0;
+        }
+        }
+    }
     if (!list_add(x->l, name, path, tag, IT_STATION))
         return 0;
     return x->l->count < STATIONS_MAX;

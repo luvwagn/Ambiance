@@ -2865,6 +2865,8 @@ static void build_sound_settings(struct Page *p)
     /* two choices of one each (where the sound goes, what decodes MP3),
      * so each under its own heading, or their radio buttons read as one */
     heading_item(p, _("Sound output"));
+    if (mhi_sel[0])                     /* (else Paula or AHI chosen, and MP3 unchanged) */
+        head_para(p, _("With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)"));
     action_item(p, "Paula (audio.device)", _("4 channels, up to 28kHz, 8-bit"), ACT_SND_PAULA,
                 sound_ahi || sound_p14 ? MARK_RADIO_OFF : MARK_RADIO_ON);
     action_item(p, _("Paula, 14-bit: radio, Plex, music files"), _("all 4 channels, cleaner quiet passages"),
@@ -12877,9 +12879,12 @@ static void act_action(struct Item *it)
             sound_restart();                /* what plays: through it now */
             plex_settings_again(FALSE);
         }
-        set_msg(on ? _("AHI: radio, Plex, music files, modules modplug mixes (others: Paula)")
-                : p14 ? _("Paula at 14 bits: radio, Plex, music files, modules modplug mixes")
-                      : _("Paula plays everything"));
+        if (mhi_sel[0])
+            set_msg(_("MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound"));
+        else
+            set_msg(on ? _("AHI: radio, Plex, music files, modules modplug mixes (others: Paula)")
+                    : p14 ? _("Paula at 14 bits: radio, Plex, music files, modules modplug mixes")
+                          : _("Paula plays everything"));
     }
     else if (it->action == ACT_FOLDERS)
         open_settings_page(_("Folders"), build_folders_settings);
@@ -14306,6 +14311,44 @@ static void handle_key(struct IntuiMessage *im)
 static ULONG joy_last, joy_hold;
 static BOOL joy_present;        /* a joystick or pad answered on port 2 */
 
+/* The interface's priority while it is used. The playback process runs at
+ * 3 (stream.c): the network, an https: stream's decryption and the MP3
+ * decoding (up to half of a 68030/040's time as measured, mpa_choose), and
+ * the interface at its starting priority (0) got only what that left, so
+ * the highlight and pages followed the mouse in jerks. From each input
+ * (mouse, key, joystick, pad) to INPUT_PRI_MS after the last, it runs at
+ * playback's priority: the two take turns. Not above it: a long redraw
+ * (a page at 1280 x 800 on a 68040) would hold the decoder off until
+ * Paula's buffers ran dry. */
+#define INPUT_PRI    3
+#define INPUT_PRI_MS 400
+static BYTE ui_pri_base;
+static BOOL ui_pri_up;
+static ULONG ui_input_t;
+
+static void ui_input_seen(void)
+{
+    struct Task *me;
+    ui_input_t = time_ms();
+    if (ui_pri_up)
+        return;
+    me = FindTask(NULL);
+    ui_pri_base = me->tc_Node.ln_Pri;
+    if (ui_pri_base < INPUT_PRI) {
+        SetTaskPri(me, INPUT_PRI);
+        ui_pri_up = TRUE;
+    }
+}
+
+/* the tick (and quitting: now): back to the priority it started with */
+static void ui_input_quiet(BOOL now)
+{
+    if (ui_pri_up && (now || time_ms() - ui_input_t >= INPUT_PRI_MS)) {
+        SetTaskPri(FindTask(NULL), ui_pri_base);
+        ui_pri_up = FALSE;
+    }
+}
+
 static void joy_poll(void)
 {
     const ULONG dirmask = JPF_JOY_UP | JPF_JOY_DOWN | JPF_JOY_LEFT | JPF_JOY_RIGHT;
@@ -14338,6 +14381,9 @@ static void joy_poll(void)
     joy_last = dir | btn;
     if ((act || newbtn) && coast_interrupt())
         newbtn &= ~JPF_BUTTON_RED;          /* Fire during a coast only stops it */
+    if (act || newbtn || dir) {
+        ui_input_seen();                    /* (held too: a coast's redraws) */
+    }
     if (act || newbtn) {
         set_mouse_mode(FALSE);              /* the joystick in use: arrows, not bars */
         pointer_hide();
@@ -14842,6 +14888,7 @@ static int app_main(void)
                     dvd_watch();            /* Videos: a DVD put in or taken out */
                 }
                 mp_paula_check();           /* every tick: a moment's change seen too */
+                ui_input_quiet(FALSE);      /* input over a while: its usual priority */
                 ui->tick();                 /* the view's spinners: the preview's, a Radio
                                              * list's, if they are waiting */
                 if (!rq_more && cur() && cur()->plex && cur()->plex_letters && !pane_pending)
@@ -14881,6 +14928,9 @@ static int app_main(void)
                 ReplyMsg((struct Message *)im);
                 if (iconified)
                     continue;               /* (its screen behind Workbench's: let go) */
+                if (copy.Class == IDCMP_MOUSEMOVE || copy.Class == IDCMP_MOUSEBUTTONS ||
+                    copy.Class == IDCMP_RAWKEY || copy.Class == IDCMP_VANILLAKEY)
+                    ui_input_seen();        /* the interface in use: as playback's priority */
                 if (np_full && np_full_input(&copy))
                     continue;               /* (Flow on the whole screen: its own) */
                 if (copy.Class == IDCMP_MOUSEMOVE)
@@ -14996,6 +15046,7 @@ out:
     }
     gfx_wb_watch_end();                 /* (Workbench's hook out: its process calls it) */
     filter_restore();                   /* the audio filter as it was found */
+    ui_input_quiet(TRUE);               /* (the priority it was started with) */
     gfx_quit();
     icon_end();                         /* (the AppIcon, if iconified at the end) */
     if (ptr_blank)

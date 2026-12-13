@@ -116,7 +116,9 @@ Credits for the code, fonts and libraries Ambiance uses are under
   working, and no faster than this Amiga copes with. Shows the station's
   current song titles. With AmiSSL 5 and Settings > Networking > HTTPS on,
   stations that stream over HTTPS are listed and play too, marked HTTPS in
-  the lists and on Now Playing.
+  the lists and on Now Playing. A station listed both ways is listed once,
+  by plain HTTP: decrypting a stream takes the CPU's time as well as
+  decoding it.
 - **Plex:** the music libraries of a
   [Plex Media Server](https://www.plex.tv) on your network, by artist,
   album or recently added, with covers and details beside the list. Plex
@@ -330,7 +332,10 @@ Credits for the code, fonts and libraries Ambiance uses are under
 Radio, Plex and music files can play through AHI (16-bit, at AHI's own
 mode and rate) instead of Paula, and their MP3 can be decoded and played by
 an MHI driver: Settings > Sound. Modules play on
-Paula.
+Paula. An MHI driver plays MP3 through its own output (a card's, or the
+one its decoder uses): Ambiance cannot route it to Paula or AHI, so with
+MHI the Sound output choice is for the rest (FLAC, WAV, videos' sound),
+and Settings > Sound says so.
 
 ## Installing
 

@@ -208,3 +208,54 @@ void squeeze_spaces(char *s)
         o--;
     *o = 0;
 }
+
+/* ---- the same station listed with http: and https: (radio.c) */
+
+/* After the scheme: "x/s" for "http://x/s" or "https://x/s"; u if neither */
+static const char *after_scheme(const char *u)
+{
+    if (!strncmp(u, "http://", 7))
+        return u + 7;
+    if (!strncmp(u, "https://", 8))
+        return u + 8;
+    return u;
+}
+
+static int is_https(const char *u)
+{
+    return !strncmp(u, "https://", 8);
+}
+
+static int same_nocase(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        char x = *a >= 'A' && *a <= 'Z' ? (char)(*a + 32) : *a;
+        char y = *b >= 'A' && *b <= 'Z' ? (char)(*b + 32) : *b;
+        if (x != y)
+            return 0;
+    }
+    return *a == *b;
+}
+
+/* A row (url, name, country code, bitrate) against a station already
+ * listed: RS_OTHER another station; RS_DROP the same stream again, or the
+ * station by https: when it is listed by http: (the row left out); RS_HTTP
+ * the station by http: when it is listed by https: (the row takes its
+ * place, where it stands). The same station: the same address but for the
+ * scheme, or by the other scheme with the same name, country and bitrate
+ * (radio-browser lists many stations once for each). Plain http: is
+ * preferred because an https: stream's decryption is the CPU's, on top of
+ * decoding the MP3. */
+int radio_same_station(const char *url, const char *name, const char *cc, long br,
+                       const char *l_url, const char *l_name, const char *l_cc, long l_br)
+{
+    int same;
+    if (!strcmp(url, l_url))
+        return RS_DROP;
+    same = !strcmp(after_scheme(url), after_scheme(l_url)) ||
+           (is_https(url) != is_https(l_url) && br > 0 && br == l_br && same_nocase(name, l_name) &&
+            same_nocase(cc, l_cc));
+    if (!same)
+        return RS_OTHER;
+    return is_https(l_url) && !is_https(url) ? RS_HTTP : RS_DROP;
+}

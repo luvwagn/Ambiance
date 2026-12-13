@@ -74,6 +74,21 @@ int main(void)
         utf8_to_latin1(jp);
         CHECK(!strcmp(jp, "\x86\xA3\xA9\x80\xB1"));
     }
+    /* the same station by http: and https: (radio_same_station) */
+    CHECK(radio_same_station("http://x/s", "A", "DE", 128, "http://x/s", "A", "DE", 128) == RS_DROP);
+    CHECK(radio_same_station("http://x/s", "A", "DE", 128, "https://x/s", "B", "FR", 64) == RS_HTTP);
+    CHECK(radio_same_station("https://x/s", "A", "DE", 128, "http://x/s", "A", "DE", 128) == RS_DROP);
+    CHECK(radio_same_station("http://y/live", "Rock FM", "GB", 192,
+                             "https://z/rock", "rock fm", "gb", 192) == RS_HTTP);
+    CHECK(radio_same_station("https://z/rock", "Rock FM", "GB", 192,
+                             "http://y/live", "Rock FM", "GB", 192) == RS_DROP);
+    CHECK(radio_same_station("http://y/live", "Rock FM", "GB", 128,
+                             "https://z/rock", "Rock FM", "GB", 192) == RS_OTHER);   /* another bitrate */
+    CHECK(radio_same_station("http://y/live", "Rock FM", "US", 192,
+                             "https://z/rock", "Rock FM", "GB", 192) == RS_OTHER);   /* another country */
+    CHECK(radio_same_station("http://y/live", "Rock FM", "GB", 192,
+                             "http://z/rock", "Rock FM", "GB", 192) == RS_OTHER);    /* both http: */
+    CHECK(radio_same_station("http://y/a", "X", "GB", 0, "https://z/b", "X", "GB", 0) == RS_OTHER);
     url_encode("drum and bass/ü", enc, sizeof(enc));
     CHECK(!strcmp(enc, "drum%20and%20bass%2F%C3%BC"));
     free(buf);

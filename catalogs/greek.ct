@@ -790,6 +790,9 @@ MSG_720ED4F6
 MSG_116FD231
 Έξοδος ήχου
 ; Sound output
+MSG_6F9B2B5A
+Με MHI, ο driver παίζει το MP3: αυτά ισχύουν για τα άλλα (FLAC, WAV, ήχος βίντεο)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4 κανάλια, έως 28kHz, 8-bit
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ MSG_3ED32F8A
 MSG_27CFF683
 Φίλτρο ανενεργό: καθαρότερος ήχος, LED αμυδρό
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+Το MP3 παίζει από τον driver MHI: αυτό ισχύει για FLAC, WAV, ήχο βίντεο
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: ραδιόφωνο, Plex, αρχεία μουσικής, modules που μιξάρει το modplug (τα άλλα: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)

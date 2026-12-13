@@ -790,6 +790,9 @@ behövs på den här Amigan
 MSG_116FD231
 Ljudutgång
 ; Sound output
+MSG_6F9B2B5A
+Med MHI spelar drivrutinen MP3 själv: dessa gäller resten (FLAC, WAV, videors ljud)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4 kanaler, upp till 28kHz, 8 bitar
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ Lågpassfilter på: mjukare diskant, strömlampan stark
 MSG_27CFF683
 Lågpassfilter av: klarare ljud, strömlampan dämpad
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+MP3 spelas fortfarande av MHI-drivrutinen: detta gäller FLAC, WAV och videors ljud
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: radio, Plex, musikfiler, moduler som modplug mixar (andra: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)
