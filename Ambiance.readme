@@ -348,7 +348,8 @@ Settings
                (Ambiance's own), mpega.library or an MHI driver (which
                decodes and plays it itself); MP3 quality: automatic
                (by this Amiga's speed, measured each run), high or
-               medium; FLAC by flacdec.library
+               medium; FLAC by flacdec.library; Paula's low-pass
+               filter on or off
   Folders      Where Music, Mods, Pictures and Videos find their files:
                the MUSIC:, MODS:, PICTURES: and VIDEOS: assigns on or
                off, folders added (Add a folder...) or taken out (Fire
@@ -407,6 +408,18 @@ Not there yet
 
 History
 -------
+0.9.8  Settings > Sound: Paula's low-pass filter on or off (the power
+       LED dims with it off); greyed with AHI, which has its own.
+       With an MHI driver the page says that MP3 plays through the
+       driver's own output, and the driver is asked for full stereo.
+       Radio: a station listed by both HTTP and HTTPS is listed once, by
+       HTTP, sparing the CPU the decryption. The menus and lists keep up
+       with the mouse, keys and joystick while music plays: they take
+       turns with the decoder instead of waiting for it.
+       ZZ9000 firmware 3.0: transport streams (.ts, .m2ts) are read by
+       the card itself; with older firmware they are repacked as before.
+       Built with GCC 16.2-rc28; JPEG decoding has one build for the
+       68060 and one for the 68020 to 68040.
 0.9.7  Jellyfin: music, photos and films from a Jellyfin server on your
        network, beside Plex. Films are made MPEG by the server and
        streamed as they play, nothing kept on the Amiga: MPEG-2 up to
