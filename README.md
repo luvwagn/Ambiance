@@ -116,7 +116,9 @@ Credits for the code, fonts and libraries Ambiance uses are under
   working, and no faster than this Amiga copes with. Shows the station's
   current song titles. With AmiSSL 5 and Settings > Networking > HTTPS on,
   stations that stream over HTTPS are listed and play too, marked HTTPS in
-  the lists and on Now Playing.
+  the lists and on Now Playing. A station listed both ways is listed once,
+  by plain HTTP: decrypting a stream takes the CPU's time as well as
+  decoding it.
 - **Plex:** the music libraries of a
   [Plex Media Server](https://www.plex.tv) on your network, by artist,
   album or recently added, with covers and details beside the list. Plex

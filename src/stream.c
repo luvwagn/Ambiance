@@ -5456,6 +5456,26 @@ static void mhi_play(LONG freq)
                 (const char *)FilePart((STRPTR)mhi_driver));
         amb_log(st.finite ? "track" : "radio", m);
     }
+    {
+        /* Stereo, as it comes: a driver keeps its crossmixing and panning
+         * from whatever last set them (AmigaAMP's mono, say), or from its
+         * own defaults, and Ambiance had never said. Which driver, for
+         * the log: a stream heard in mono is then its doing or the
+         * station's (the line above: the stream's own channels). */
+        char m[200];
+        STRPTR dn = (STRPTR)MHIQuery(MHIQ_DECODER_NAME);
+        BOOL cm = MHIQuery(MHIQ_CROSSMIXING) == MHIF_SUPPORTED;
+        BOOL pn = MHIQuery(MHIQ_PANNING_CONTROL) == MHIF_SUPPORTED;
+        if (cm)
+            MHISetParam(mhs.h, MHIP_CROSSMIXING, 0);     /* 0 stereo .. 100 mono */
+        if (pn)
+            MHISetParam(mhs.h, MHIP_PANNING, 50);        /* the centre */
+        sprintf(m, "MHI: %.60s, %s; crossmixing %s, panning %s",
+                dn && (ULONG)dn > 1 ? (const char *)dn : (const char *)FilePart((STRPTR)mhi_driver),
+                MHIQuery(MHIQ_IS_HARDWARE) == MHIF_TRUE ? "hardware" : "software",
+                cm ? "set to stereo" : "not offered", pn ? "centred" : "not offered");
+        amb_log("sound", m);
+    }
     memset(&mh, 0, sizeof(mh));
     mh.gtop = MH_GTOP_START * 256;
     st.state = ST_BUFFERING;
