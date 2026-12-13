@@ -2865,6 +2865,8 @@ static void build_sound_settings(struct Page *p)
     /* two choices of one each (where the sound goes, what decodes MP3),
      * so each under its own heading, or their radio buttons read as one */
     heading_item(p, _("Sound output"));
+    if (mhi_sel[0])                     /* (else Paula or AHI chosen, and MP3 unchanged) */
+        head_para(p, _("With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)"));
     action_item(p, "Paula (audio.device)", _("4 channels, up to 28kHz, 8-bit"), ACT_SND_PAULA,
                 sound_ahi || sound_p14 ? MARK_RADIO_OFF : MARK_RADIO_ON);
     action_item(p, _("Paula, 14-bit: radio, Plex, music files"), _("all 4 channels, cleaner quiet passages"),
@@ -12877,9 +12879,12 @@ static void act_action(struct Item *it)
             sound_restart();                /* what plays: through it now */
             plex_settings_again(FALSE);
         }
-        set_msg(on ? _("AHI: radio, Plex, music files, modules modplug mixes (others: Paula)")
-                : p14 ? _("Paula at 14 bits: radio, Plex, music files, modules modplug mixes")
-                      : _("Paula plays everything"));
+        if (mhi_sel[0])
+            set_msg(_("MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound"));
+        else
+            set_msg(on ? _("AHI: radio, Plex, music files, modules modplug mixes (others: Paula)")
+                    : p14 ? _("Paula at 14 bits: radio, Plex, music files, modules modplug mixes")
+                          : _("Paula plays everything"));
     }
     else if (it->action == ACT_FOLDERS)
         open_settings_page(_("Folders"), build_folders_settings);

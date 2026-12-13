@@ -790,6 +790,9 @@ MSG_720ED4F6
 MSG_116FD231
 사운드 출력
 ; Sound output
+MSG_6F9B2B5A
+MHI에서는 드라이버가 MP3를 직접 재생합니다: 이 설정은 나머지용 (FLAC, WAV, 동영상 소리)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4채널, 최대 28kHz, 8비트
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ MSG_3ED32F8A
 MSG_27CFF683
 로우패스 필터 꺼짐: 소리가 밝아지고 전원 LED가 어두움
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+MP3는 계속 MHI 드라이버로 재생됩니다: 이것은 FLAC, WAV, 동영상 소리용
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: 라디오, Plex, 음악 파일, modplug가 믹스하는 모듈 (나머지: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)

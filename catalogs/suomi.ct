@@ -790,6 +790,9 @@ tarpeen tällä Amigalla
 MSG_116FD231
 Äänen ulostulo
 ; Sound output
+MSG_6F9B2B5A
+MHI:llä ajuri soittaa MP3:n itse: nämä koskevat muuta (FLAC, WAV, videoiden ääni)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4 kanavaa, enintään 28kHz, 8 bittiä
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ Alipäästösuodin päällä: pehmeämmät diskantit, virtavalo kirkas
 MSG_27CFF683
 Alipäästösuodin pois: kirkkaampi ääni, virtavalo himmeä
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+MP3 soi yhä MHI-ajurin kautta: tämä koskee FLACia, WAVia ja videoiden ääntä
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: radio, Plex, musiikkitiedostot, modplugin miksaamat moduulit (muut: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)

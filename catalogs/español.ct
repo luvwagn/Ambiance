@@ -790,6 +790,9 @@ necesario en este Amiga
 MSG_116FD231
 Salida de sonido
 ; Sound output
+MSG_6F9B2B5A
+Con MHI, el controlador reproduce el MP3 por sí mismo: esto es para lo demás (FLAC, WAV, sonido de vídeos)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4 canales, hasta 28kHz, 8 bits
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ Filtro paso bajo activado: agudos más suaves, LED de encendido brillante
 MSG_27CFF683
 Filtro paso bajo desactivado: sonido más brillante, LED de encendido atenuado
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+El MP3 sigue sonando por el controlador MHI: esto es para FLAC, WAV y el sonido de vídeos
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: radio, Plex, archivos de música, módulos que mezcla modplug (otros: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)

@@ -332,7 +332,10 @@ Credits for the code, fonts and libraries Ambiance uses are under
 Radio, Plex and music files can play through AHI (16-bit, at AHI's own
 mode and rate) instead of Paula, and their MP3 can be decoded and played by
 an MHI driver: Settings > Sound. Modules play on
-Paula.
+Paula. An MHI driver plays MP3 through its own output (a card's, or the
+one its decoder uses): Ambiance cannot route it to Paula or AHI, so with
+MHI the Sound output choice is for the rest (FLAC, WAV, videos' sound),
+and Settings > Sound says so.
 
 ## Installing
 

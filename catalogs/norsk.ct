@@ -790,6 +790,9 @@ nødvendig på denne Amigaen
 MSG_116FD231
 Lydutgang
 ; Sound output
+MSG_6F9B2B5A
+Med MHI spiller driveren MP3 selv: disse gjelder resten (FLAC, WAV, lyd i videoer)
+; With MHI, the driver plays MP3 itself: these are for the rest (FLAC, WAV, videos' sound)
 MSG_1DE950F6
 4 kanaler, opptil 28kHz, 8 bit
 ; 4 channels, up to 28kHz, 8-bit
@@ -1825,6 +1828,9 @@ Lavpassfilter på: mykere diskant, strømlampen sterk
 MSG_27CFF683
 Lavpassfilter av: klarere lyd, strømlampen dempet
 ; Low-pass filter off: brighter sound, the power LED dimmed
+MSG_16520F8E
+MP3 spilles fortsatt av MHI-driveren: dette gjelder FLAC, WAV og lyd i videoer
+; MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
 MSG_30D664DF
 AHI: radio, Plex, musikkfiler, moduler som modplug mikser (andre: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)
