@@ -85,12 +85,12 @@ MSG_4E20BD99
 MSG_647DD404
 그래픽 카드 필요
 ; needs a graphics card
-MSG_2B7EBD1D
-AGA 필요
-; needs AGA
 MSG_550E04D5
 사용할 수 없음
 ; not available
+MSG_2B7EBD1D
+AGA 필요
+; needs AGA
 MSG_7C321421
 미드나이트
 ; Midnight
@@ -991,6 +991,9 @@ RTG 전용
 MSG_4D914B4E
 자동: 
 ; Automatic: 
+MSG_3C898263
+Workbench와 같은 모드
+; same mode as Workbench
 MSG_4E33514A
 16비트: 더 빠름
 ; 16-bit: quicker

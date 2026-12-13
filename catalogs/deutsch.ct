@@ -85,12 +85,12 @@ MSG_4E20BD99
 MSG_647DD404
 braucht eine Grafikkarte
 ; needs a graphics card
-MSG_2B7EBD1D
-braucht AGA
-; needs AGA
 MSG_550E04D5
 nicht verfügbar
 ; not available
+MSG_2B7EBD1D
+braucht AGA
+; needs AGA
 MSG_7C321421
 Mitternacht
 ; Midnight
@@ -991,6 +991,9 @@ nur RTG
 MSG_4D914B4E
 Automatisch:
 ; Automatic: 
+MSG_3C898263
+gleicher Modus wie die Workbench
+; same mode as Workbench
 MSG_4E33514A
 16 Bit: schneller
 ; 16-bit: quicker

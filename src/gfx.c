@@ -324,7 +324,7 @@ static void open_font(struct Gfx *g)
 enum { K_LORES, K_HIRES, K_LACED, K_RTG };
 #define laced_kind(sm) (modes[sm].kind == K_LACED)
 
-static char wb_label[32];               /* "1280 x 800  Workbench" (gfx_wb_mode_set) */
+static char wb_label[32];               /* "1280 x 800  RTG" (gfx_wb_mode_set) */
 static ULONG wb_mode_id = INVALID_ID;
 static UWORD wb_mode_depth;
 static BOOL wb_mode_failed;             /* it would not open (card memory): Automatic
@@ -397,7 +397,8 @@ void gfx_wb_mode_set(const struct Caps *c)
     modes[SM_WB].h = on ? c->wb_h : 0;
     wb_mode_id = on ? c->wb_id : (ULONG)INVALID_ID;
     wb_mode_depth = on ? c->wb_depth : 0;
-    sprintf(wb_label, "%lu x %lu  Workbench", (unsigned long)c->wb_w, (unsigned long)c->wb_h);
+    /* labelled as the other sizes: Settings notes it is Workbench's mode */
+    sprintf(wb_label, "%lu x %lu  RTG", (unsigned long)c->wb_w, (unsigned long)c->wb_h);
 }
 
 UWORD gfx_mode_depth(int sm)
@@ -410,6 +411,12 @@ UWORD gfx_mode_depth(int sm)
     return d;
 }
 const char *gfx_mode_label(int sm) { return modes[sm].label; }
+
+/* Two modes of the same size (a listed one and Workbench's) */
+BOOL gfx_mode_same_size(int a, int b)
+{
+    return modes[a].w && modes[a].w == modes[b].w && modes[a].h == modes[b].h;
+}
 
 int gfx_mode_from_key(const char *key)
 {

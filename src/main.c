@@ -3402,6 +3402,9 @@ static void build_screenmodes(struct Page *p)
         const char *why = gfx_mode_problem(&caps, m);
         if (why && gfx_mode_is_rtg(m) && m != screen_mode)
             continue;           /* RTG sizes are listed only when the card has them */
+        if (m > SM_WB && gfx_mode_is_rtg(m) && m != screen_mode && !gfx_mode_problem(&caps, SM_WB) &&
+            gfx_mode_same_size(m, SM_WB))
+            continue;           /* Workbench's size: its own mode is listed */
         if (m == SM_AUTO) {
             amb_strlcpy(label, _("Automatic: "), sizeof(label));
             amb_strlcat(label, gfx_mode_label(gfx_mode_auto(&caps)), sizeof(label));
@@ -3413,7 +3416,7 @@ static void build_screenmodes(struct Page *p)
                 amb_strlcat(label, bits, sizeof(label));
             }
         }
-        action_item(p, label, why ? why : "", ACT_MODE0 + m,
+        action_item(p, label, why ? why : m == SM_WB ? _("same mode as Workbench") : "", ACT_MODE0 + m,
                     m == screen_mode ? MARK_RADIO_ON : MARK_RADIO_OFF);
         if (m == screen_mode)
             p->sel = p->list.count - 1;

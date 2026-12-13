@@ -165,6 +165,7 @@ struct BigLetter {
 const char *gfx_mode_key(int sm);
 const char *gfx_mode_label(int sm);
 void gfx_wb_mode_set(const struct Caps *c);              /* SM_WB as Workbench is now */
+BOOL gfx_mode_same_size(int a, int b);
 int  gfx_mode_from_key(const char *key);                 /* -1 if unknown */
 const char *gfx_mode_problem(const struct Caps *c, int sm);  /* NULL if usable */
 BOOL gfx_mode_is_rtg(int sm);
