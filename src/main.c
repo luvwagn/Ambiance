@@ -3421,10 +3421,11 @@ static void build_screenmodes(struct Page *p)
 }
 
 /* Settings > Display > Colour depth: a full RTG screen whose size has a
- * 24 or 32-bit mode as well (a window is as deep as Workbench) */
+ * 24 or 32-bit mode as well (a window, and the Workbench mode, are as deep
+ * as Workbench: another depth could be another mode, and a monitor switch) */
 static BOOL depth_offered(void)
 {
-    return !g.wb && gfx_mode_is_rtg(g.mode) && caps_rtg_deepest(g.w, g.h) >= 24;
+    return !g.wb && g.mode != SM_WB && gfx_mode_is_rtg(g.mode) && caps_rtg_deepest(g.w, g.h) >= 24;
 }
 
 static void build_depths(struct Page *p)
@@ -8568,12 +8569,15 @@ static void caps_wb_read(void)
         caps.wb_rtg = caps_mode_is_rtg(id);
         caps.wb_w = wb->Width;
         caps.wb_h = wb->Height;
+        caps.wb_id = id;
+        caps.wb_depth = (UWORD)GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH);
         sprintf(m, "%s, %lu x %lu, %lu-bit", caps.wb_rtg ? "RTG" : "native chipset",
                 (unsigned long)caps.wb_w, (unsigned long)caps.wb_h,
                 (unsigned long)GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH));
         amb_log("Workbench screen", m);
         UnlockPubScreen(NULL, wb);
     }
+    gfx_wb_mode_set(&caps);             /* Settings' "Workbench" mode, as it is now */
 }
 
 static void window_relaid(WORD ow, WORD oh, ULONG t0);

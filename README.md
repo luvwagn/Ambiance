@@ -272,8 +272,11 @@ Credits for the code, fonts and libraries Ambiance uses are under
 
 - Native screens: 320x200/256 lowres in 32 colours on OCS and ECS; on AGA,
   256 colours and also 640x200/256 hires and 640x400/512 laced. RTG:
-  640x480, 800x600 and 1024x768, and 1280x720, 1280x1024, 1920x1080 and
-  1920x1200 where the card has them; 16-bit by default, or 32-bit
+  Workbench's own mode, size and depth when Workbench is on the graphics
+  card (Settings > Display > Screen mode, its size and "Workbench"; what
+  Automatic chooses there, so the monitor does not change mode between
+  them); 640x480, 800x600 and 1024x768, and 1280x720, 1280x1024, 1920x1080
+  and 1920x1200 where the card has them, 16-bit by default, or 32-bit
   (Settings > Display > Colour depth) for pictures and video without
   16-bit's colour steps.
 - Layouts (Settings > Display > Layout): Classic, built in, and the
