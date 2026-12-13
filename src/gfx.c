@@ -324,12 +324,22 @@ static void open_font(struct Gfx *g)
 enum { K_LORES, K_HIRES, K_LACED, K_RTG };
 #define laced_kind(sm) (modes[sm].kind == K_LACED)
 
-static const struct {
+static char wb_label[32];               /* "1280 x 800  RTG" (gfx_wb_mode_set) */
+static ULONG wb_mode_id = INVALID_ID;
+static UWORD wb_mode_depth;
+static BOOL wb_mode_failed;             /* it would not open (card memory): Automatic
+                                         * takes a listed size meanwhile */
+
+static struct {
     const char *key, *label;
     UWORD w, h;
     UBYTE kind, pal;
 } modes[SM_COUNT] = {
     { "auto",       "Automatic",                 0,   0,   0,       0 },
+    /* Workbench's own mode, size and depth on the graphics card: switching
+     * between Workbench and Ambiance changes nothing on the monitor. Its
+     * size and label are filled in by gfx_wb_mode_set. */
+    { "workbench",  wb_label,                    0,   0,   K_RTG,   0 },
     { "ntsc-lores", "320 x 200  NTSC",           320, 200, K_LORES, 0 },
     { "pal-lores",  "320 x 256  PAL",            320, 256, K_LORES, 1 },
     { "ntsc-hires", "640 x 200  NTSC hires",     640, 200, K_HIRES, 0 },
@@ -339,8 +349,7 @@ static const struct {
     { "rtg-640",    "640 x 480  RTG",            640, 480, K_RTG,   0 },
     { "rtg-800",    "800 x 600  RTG",            800, 600, K_RTG,   0 },
     { "rtg-1024",   "1024 x 768  RTG",           1024, 768, K_RTG,  0 },
-    /* the large ones: listed where the card has them (Automatic keeps to
-     * 1024 x 768 and under: a full redraw grows with the pixels) */
+    /* the large ones: listed where the card has them */
     { "rtg-1280x720",  "1280 x 720  RTG",        1280, 720, K_RTG,  0 },
     { "rtg-1280",      "1280 x 1024  RTG",       1280, 1024, K_RTG, 0 },
     { "rtg-1920x1080", "1920 x 1080  RTG",       1920, 1080, K_RTG, 0 },
@@ -377,14 +386,37 @@ const char *gfx_mode_key(int sm) { return modes[sm].key; }
 BOOL gfx_mode_is_rtg(int sm) { return modes[sm].kind == K_RTG; }
 BOOL gfx_mode_tall(int sm) { return modes[sm].kind == K_HIRES; }
 
+/* SM_WB as the Workbench screen is now (caps_wb_read: at the start, and
+ * when Workbench comes back, perhaps in another mode) */
+void gfx_wb_mode_set(const struct Caps *c)
+{
+    BOOL on = c->rtg && c->wb_rtg && c->wb_id != (ULONG)INVALID_ID;
+    if (!on || c->wb_id != wb_mode_id || c->wb_w != modes[SM_WB].w || c->wb_h != modes[SM_WB].h)
+        wb_mode_failed = FALSE;         /* another mode: worth trying */
+    modes[SM_WB].w = on ? c->wb_w : 0;
+    modes[SM_WB].h = on ? c->wb_h : 0;
+    wb_mode_id = on ? c->wb_id : (ULONG)INVALID_ID;
+    wb_mode_depth = on ? c->wb_depth : 0;
+    /* labelled as the other sizes: Settings notes it is Workbench's mode */
+    sprintf(wb_label, "%lu x %lu  RTG", (unsigned long)c->wb_w, (unsigned long)c->wb_h);
+}
+
 UWORD gfx_mode_depth(int sm)
 {
     UWORD d = 0;
+    if (sm == SM_WB)
+        return wb_mode_depth;
     if (modes[sm].kind == K_RTG)
         caps_find_rtg_mode(modes[sm].w, modes[sm].h, &d);
     return d;
 }
 const char *gfx_mode_label(int sm) { return modes[sm].label; }
+
+/* Two modes of the same size (a listed one and Workbench's) */
+BOOL gfx_mode_same_size(int a, int b)
+{
+    return modes[a].w && modes[a].w == modes[b].w && modes[a].h == modes[b].h;
+}
 
 int gfx_mode_from_key(const char *key)
 {
@@ -398,6 +430,8 @@ int gfx_mode_from_key(const char *key)
 static ULONG mode_id(int sm)
 {
     ULONG mon = modes[sm].pal ? PAL_MONITOR_ID : NTSC_MONITOR_ID;
+    if (sm == SM_WB)
+        return wb_mode_id;
     switch (modes[sm].kind) {
     case K_LORES: return mon | LORES_KEY;
     case K_HIRES: return mon | HIRES_KEY;
@@ -415,6 +449,8 @@ const char *gfx_mode_problem(const struct Caps *c, int sm)
         return NULL;
     if (modes[sm].kind == K_RTG && !c->rtg)
         return _("needs a graphics card");
+    if (sm == SM_WB && (!c->wb_rtg || !modes[SM_WB].w))
+        return _("not available");      /* Workbench on the chipset: not listed */
     if ((modes[sm].kind == K_HIRES || modes[sm].kind == K_LACED) && !c->aga)
         return _("needs AGA");
     id = mode_id(sm);
@@ -423,14 +459,17 @@ const char *gfx_mode_problem(const struct Caps *c, int sm)
     return NULL;
 }
 
-/* What "Automatic" means. Workbench on the graphics card: the card too,
- * the largest of Ambiance's RTG sizes that fits the Workbench's screen
- * (a 1920 x 1080 Workbench: 1024 x 768), 640 x 480 if it is smaller than
- * all of them - no switch between the card and the chipset on start and
- * exit. Otherwise hires on AGA, lowres before it, in the machine's own
- * video standard, falling back to the other standard. */
+/* What "Automatic" means. Workbench on the graphics card: Workbench's own
+ * mode (SM_WB), so the monitor does not change mode between them; if that
+ * will not do, the largest of Ambiance's RTG sizes up to 1024 x 768 that
+ * fits the Workbench's screen, 640 x 480 if it is smaller than all of
+ * them - no switch between the card and the chipset on start and exit.
+ * Otherwise hires on AGA, lowres before it, in the machine's own video
+ * standard, falling back to the other standard. */
 int gfx_mode_auto(const struct Caps *c)
 {
+    if (c->wb_rtg && c->rtg && !wb_mode_failed && !gfx_mode_problem(c, SM_WB))
+        return SM_WB;
     if (c->wb_rtg && c->rtg) {
         int m, best = -1;
         for (m = SM_RTG_640; m <= SM_RTG_1024; m++)
@@ -451,27 +490,48 @@ int gfx_mode_auto(const struct Caps *c)
     return first;
 }
 
-/* Can this screen mode show this style? Smooth needs a 15-bit or deeper
- * RTG mode and its pre-rendered file. */
-BOOL gfx_style_possible(const struct Caps *c, int smode, int style)
+/* The smooth style's files, one a screen height (tools/mksmooth.py),
+ * tallest first. A screen of another height (Workbench's: 1280 x 800) uses
+ * the tallest at or below it, at its scale; the layout flows into the rest,
+ * as in a window. */
+static const UWORD sm_heights[] = { 1200, 1080, 1024, 768, 720, 600, 480, 384 };
+
+static BOOL sm_file_there(UWORD lines)
 {
     char path[48];
     BPTR l;
     struct Process *me = (struct Process *)FindTask(NULL);
     APTR oldwin = me->pr_WindowPtr;
-    if (style == STYLE_PIXEL)
-        return TRUE;
-    if (smode == SM_AUTO || gfx_mode_problem(c, smode))
-        smode = gfx_mode_auto(c);
-    if (modes[smode].kind != K_RTG || gfx_mode_depth(smode) < 8)
-        return FALSE;
-    sprintf(path, "PROGDIR:Fonts/amb-smooth/%lu", (unsigned long)modes[smode].h);
+    sprintf(path, "PROGDIR:Fonts/amb-smooth/%lu", (unsigned long)lines);
     me->pr_WindowPtr = (APTR)-1;
     l = Lock((CONST_STRPTR)path, SHARED_LOCK);
     me->pr_WindowPtr = oldwin;
     if (l)
         UnLock(l);
     return l != 0;
+}
+
+/* The smooth file for a screen this tall: 0 none */
+static UWORD sm_lines_for(UWORD h)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof(sm_heights) / sizeof(sm_heights[0])); i++)
+        if (sm_heights[i] <= h && sm_file_there(sm_heights[i]))
+            return sm_heights[i];
+    return 0;
+}
+
+/* Can this screen mode show this style? Smooth needs a 15-bit or deeper
+ * RTG mode and a pre-rendered file for its height or under. */
+BOOL gfx_style_possible(const struct Caps *c, int smode, int style)
+{
+    if (style == STYLE_PIXEL)
+        return TRUE;
+    if (smode == SM_AUTO || gfx_mode_problem(c, smode))
+        smode = gfx_mode_auto(c);
+    if (modes[smode].kind != K_RTG || gfx_mode_depth(smode) < 8)
+        return FALSE;
+    return sm_lines_for(modes[smode].h) != 0;
 }
 
 static void blk_reserve(struct Gfx *g);
@@ -1896,7 +1956,7 @@ BOOL gfx_open(struct Gfx *g, const struct Caps *c, int smode, int style)
     }
     pixel_scale(g);
     if (style == STYLE_SMOOTH && modes[smode].kind == K_RTG && g->depth >= 8 &&
-        (g->sm = sm_load(g->h))) {
+        (g->sm = sm_load(sm_lines_for(g->h)))) {
         g->style = STYLE_SMOOTH;
         g->k = sm_scale(g->sm);             /* as the file was rendered for */
     }
@@ -1938,6 +1998,8 @@ BOOL gfx_open(struct Gfx *g, const struct Caps *c, int smode, int style)
     }
     if (!g->scr) {
         amb_log("OpenScreen failed", modes[smode].label);
+        if (smode == SM_WB)
+            wb_mode_failed = TRUE;
         sm_free(g->sm);
         g->sm = NULL;
         return FALSE;
@@ -2342,7 +2404,7 @@ BOOL gfx_restyle(struct Gfx *g, int style)
     g->style = STYLE_PIXEL;                 /* (pixel_scale asks: the pixel style's font) */
     pixel_scale(g);
     if (style == STYLE_SMOOTH && modes[g->mode].kind == K_RTG && g->depth >= 8) {
-        if ((g->sm = sm_load(g->wb ? WIN_LINES : g->h))) {
+        if ((g->sm = sm_load(g->wb ? WIN_LINES : sm_lines_for(g->h)))) {
             g->style = STYLE_SMOOTH;
             g->k = sm_scale(g->sm);
         } else {

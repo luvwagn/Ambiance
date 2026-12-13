@@ -85,12 +85,12 @@ MSG_4E20BD99
 MSG_647DD404
 グラフィックカードが必要
 ; needs a graphics card
-MSG_2B7EBD1D
-AGAが必要
-; needs AGA
 MSG_550E04D5
 使用不可
 ; not available
+MSG_2B7EBD1D
+AGAが必要
+; needs AGA
 MSG_7C321421
 ミッドナイト
 ; Midnight
@@ -991,6 +991,9 @@ RTGのみ
 MSG_4D914B4E
 自動:
 ; Automatic: 
+MSG_3C898263
+Workbenchと同じモード
+; same mode as Workbench
 MSG_4E33514A
 16ビット: 高速
 ; 16-bit: quicker

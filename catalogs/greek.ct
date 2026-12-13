@@ -85,12 +85,12 @@ MSG_4E20BD99
 MSG_647DD404
 θέλει κάρτα γραφικών
 ; needs a graphics card
-MSG_2B7EBD1D
-θέλει AGA
-; needs AGA
 MSG_550E04D5
 δεν υπάρχει
 ; not available
+MSG_2B7EBD1D
+θέλει AGA
+; needs AGA
 MSG_7C321421
 Μεσάνυχτα
 ; Midnight
@@ -991,6 +991,9 @@ MSG_50BCAC0E
 MSG_4D914B4E
 Αυτόματα: 
 ; Automatic: 
+MSG_3C898263
+ίδια λειτουργία με το Workbench
+; same mode as Workbench
 MSG_4E33514A
 16-bit: πιο γρήγορο
 ; 16-bit: quicker

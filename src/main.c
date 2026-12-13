@@ -3402,6 +3402,9 @@ static void build_screenmodes(struct Page *p)
         const char *why = gfx_mode_problem(&caps, m);
         if (why && gfx_mode_is_rtg(m) && m != screen_mode)
             continue;           /* RTG sizes are listed only when the card has them */
+        if (m > SM_WB && gfx_mode_is_rtg(m) && m != screen_mode && !gfx_mode_problem(&caps, SM_WB) &&
+            gfx_mode_same_size(m, SM_WB))
+            continue;           /* Workbench's size: its own mode is listed */
         if (m == SM_AUTO) {
             amb_strlcpy(label, _("Automatic: "), sizeof(label));
             amb_strlcat(label, gfx_mode_label(gfx_mode_auto(&caps)), sizeof(label));
@@ -3413,7 +3416,7 @@ static void build_screenmodes(struct Page *p)
                 amb_strlcat(label, bits, sizeof(label));
             }
         }
-        action_item(p, label, why ? why : "", ACT_MODE0 + m,
+        action_item(p, label, why ? why : m == SM_WB ? _("same mode as Workbench") : "", ACT_MODE0 + m,
                     m == screen_mode ? MARK_RADIO_ON : MARK_RADIO_OFF);
         if (m == screen_mode)
             p->sel = p->list.count - 1;
@@ -3421,10 +3424,11 @@ static void build_screenmodes(struct Page *p)
 }
 
 /* Settings > Display > Colour depth: a full RTG screen whose size has a
- * 24 or 32-bit mode as well (a window is as deep as Workbench) */
+ * 24 or 32-bit mode as well (a window, and the Workbench mode, are as deep
+ * as Workbench: another depth could be another mode, and a monitor switch) */
 static BOOL depth_offered(void)
 {
-    return !g.wb && gfx_mode_is_rtg(g.mode) && caps_rtg_deepest(g.w, g.h) >= 24;
+    return !g.wb && g.mode != SM_WB && gfx_mode_is_rtg(g.mode) && caps_rtg_deepest(g.w, g.h) >= 24;
 }
 
 static void build_depths(struct Page *p)
@@ -8568,12 +8572,15 @@ static void caps_wb_read(void)
         caps.wb_rtg = caps_mode_is_rtg(id);
         caps.wb_w = wb->Width;
         caps.wb_h = wb->Height;
+        caps.wb_id = id;
+        caps.wb_depth = (UWORD)GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH);
         sprintf(m, "%s, %lu x %lu, %lu-bit", caps.wb_rtg ? "RTG" : "native chipset",
                 (unsigned long)caps.wb_w, (unsigned long)caps.wb_h,
                 (unsigned long)GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH));
         amb_log("Workbench screen", m);
         UnlockPubScreen(NULL, wb);
     }
+    gfx_wb_mode_set(&caps);             /* Settings' "Workbench" mode, as it is now */
 }
 
 static void window_relaid(WORD ow, WORD oh, ULONG t0);

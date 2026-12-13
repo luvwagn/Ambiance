@@ -418,6 +418,9 @@ History
        turns with the decoder instead of waiting for it.
        ZZ9000 firmware 3.0: transport streams (.ts, .m2ts) are read by
        the card itself; with older firmware they are repacked as before.
+       Screen mode: Workbench's own RTG mode is offered (as its size,
+       noted "same mode as Workbench") and is Automatic's first choice,
+       so going between Workbench and Ambiance needs no mode change.
        Built with GCC 16.2-rc28; JPEG decoding has one build for the
        68060 and one for the 68020 to 68040.
 0.9.7  Jellyfin: music, photos and films from a Jellyfin server on your

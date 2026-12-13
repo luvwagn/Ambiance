@@ -85,12 +85,12 @@ MSG_4E20BD99
 MSG_647DD404
 kräver ett grafikkort
 ; needs a graphics card
-MSG_2B7EBD1D
-kräver AGA
-; needs AGA
 MSG_550E04D5
 inte tillgänglig
 ; not available
+MSG_2B7EBD1D
+kräver AGA
+; needs AGA
 MSG_7C321421
 Midnatt
 ; Midnight
@@ -991,6 +991,9 @@ bara RTG
 MSG_4D914B4E
 Automatiskt:
 ; Automatic: 
+MSG_3C898263
+samma läge som Workbench
+; same mode as Workbench
 MSG_4E33514A
 16-bitars: snabbare
 ; 16-bit: quicker

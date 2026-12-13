@@ -39,6 +39,8 @@ struct Caps {
     BOOL  emulator;     /* UAE family: Amiberry, WinUAE, FS-UAE */
     BOOL  wb_rtg;       /* the Workbench screen is on the graphics card */
     UWORD wb_w, wb_h;   /* ...and its size (Automatic follows it there) */
+    ULONG wb_id;        /* ...its display mode (SM_WB opens in it) */
+    UWORD wb_depth;     /* ...and its depth */
     ULONG chipfree, fastfree;
 };
 void caps_detect(struct Caps *c);
@@ -101,7 +103,7 @@ enum { TS_BODY, TS_BOLD, TS_SMALL, TS_FACES,
 #define FIG_SPACE '\a'     /* (TS_TABULAR) a digit's width, nothing drawn: padding */
 
 /* Screen modes offered in Settings. */
-enum { SM_AUTO, SM_NTSC_LORES, SM_PAL_LORES, SM_NTSC_HIRES, SM_PAL_HIRES,
+enum { SM_AUTO, SM_WB, SM_NTSC_LORES, SM_PAL_LORES, SM_NTSC_HIRES, SM_PAL_HIRES,
        SM_NTSC_LACED, SM_PAL_LACED, SM_RTG_640, SM_RTG_800, SM_RTG_1024,
        SM_RTG_1280_720, SM_RTG_1280, SM_RTG_1920_1080, SM_RTG_1920, SM_COUNT };
 
@@ -162,6 +164,8 @@ struct BigLetter {
 
 const char *gfx_mode_key(int sm);
 const char *gfx_mode_label(int sm);
+void gfx_wb_mode_set(const struct Caps *c);              /* SM_WB as Workbench is now */
+BOOL gfx_mode_same_size(int a, int b);
 int  gfx_mode_from_key(const char *key);                 /* -1 if unknown */
 const char *gfx_mode_problem(const struct Caps *c, int sm);  /* NULL if usable */
 BOOL gfx_mode_is_rtg(int sm);
