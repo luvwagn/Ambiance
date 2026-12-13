@@ -805,6 +805,15 @@ AHI: radio, Plex, archivos de música
 MSG_1AB0857C
 16 bits, el modo de sus Preferencias
 ; 16-bit, its Preferences' mode
+MSG_7D2BC621
+Filtro paso bajo
+; Low-pass filter
+MSG_32F38F71
+el de Paula: no con AHI
+; Paula's: not with AHI
+MSG_25E24789
+agudos más suaves, LED de encendido brillante; activo al arrancar el Amiga
+; softer treble, power LED bright; on as the Amiga starts
 MSG_2DA3A6A5
 Decodificador MP3
 ; MP3 decoder
@@ -1780,6 +1789,9 @@ MHI no está instalado (sus controladores en LIBS:MHI)
 MSG_104981CE
 ambmpega.library no está en Libs de Ambiance
 ; ambmpega.library is not in Ambiance's Libs
+MSG_4F8DA1CF
+Filtro paso bajo de Paula: no con AHI, que tiene sus propios ajustes
+; Paula's low-pass filter: not with AHI, which has its own settings
 MSG_7AE98FE6
 Listas de emisoras abiertas desde ahora
 ; Station lists opened from now on
@@ -1807,6 +1819,12 @@ MP3 en calidad media: alrededor de una décima parte menos de trabajo, 70 dB
 MSG_44A547DD
 Calidad MP3 según la velocidad de este Amiga, medida con el primer MP3 de cada arranque
 ; MP3 quality by this Amiga's speed, measured at the first MP3 each run
+MSG_3ED32F8A
+Filtro paso bajo activado: agudos más suaves, LED de encendido brillante
+; Low-pass filter on: softer treble, the power LED bright
+MSG_27CFF683
+Filtro paso bajo desactivado: sonido más brillante, LED de encendido atenuado
+; Low-pass filter off: brighter sound, the power LED dimmed
 MSG_30D664DF
 AHI: radio, Plex, archivos de música, módulos que mezcla modplug (otros: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)

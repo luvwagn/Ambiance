@@ -43,6 +43,7 @@
 #include <proto/asl.h>
 #include <libraries/asl.h>
 #include <workbench/startup.h>
+#include <hardware/cia.h>
 #include <proto/icon.h>
 #include <libraries/gadtools.h>
 
@@ -107,7 +108,7 @@ BOOL debug_on;               /* Settings > Debug: header CPU/memory readout and 
 
 /* IT_ACTION codes (struct Item.action) */
 enum { ACT_SCREENMODES = 1, ACT_SYSINFO, ACT_CREDITS, ACT_DEBUG, ACT_STYLES,
-       ACT_STYLE_PIXEL, ACT_STYLE_SMOOTH, ACT_LFONT0, ACT_LFONT_END = ACT_LFONT0 + LFONT_COUNT - 1, ACT_RFONT0, ACT_RFONT_END = ACT_RFONT0 + LFONT_COUNT - 1, ACT_JUMP, ACT_DBUF, ACT_VISUAL, ACT_ANIMSCR, ACT_ZZVIDEO, ACT_VOVERLAY, ACT_TRANS, ACT_NOWPLAYING, ACT_HTTPS, ACT_PLEXHELP, ACT_PLEXCONV, ACT_PLEXON, ACT_PLEXSET, ACT_SOUNDSET, ACT_SND_PAULA, ACT_SND_P14, ACT_SND_AHI, ACT_SND_MPEGA, ACT_SND_OWNMPEGA, ACT_SND_MHI, ACT_SND_MHI0, ACT_SND_MHI_END = ACT_SND_MHI0 + 5, ACT_SND_MQ0, ACT_SND_MQ_END = ACT_SND_MQ0 + 2, ACT_FULLVIS,
+       ACT_STYLE_PIXEL, ACT_STYLE_SMOOTH, ACT_LFONT0, ACT_LFONT_END = ACT_LFONT0 + LFONT_COUNT - 1, ACT_RFONT0, ACT_RFONT_END = ACT_RFONT0 + LFONT_COUNT - 1, ACT_JUMP, ACT_DBUF, ACT_VISUAL, ACT_ANIMSCR, ACT_ZZVIDEO, ACT_VOVERLAY, ACT_TRANS, ACT_NOWPLAYING, ACT_HTTPS, ACT_PLEXHELP, ACT_PLEXCONV, ACT_PLEXON, ACT_PLEXSET, ACT_SOUNDSET, ACT_SND_PAULA, ACT_SND_P14, ACT_SND_AHI, ACT_SND_MPEGA, ACT_SND_OWNMPEGA, ACT_SND_MHI, ACT_SND_MHI0, ACT_SND_MHI_END = ACT_SND_MHI0 + 5, ACT_SND_MQ0, ACT_SND_MQ_END = ACT_SND_MQ0 + 2, ACT_SND_FILTER, ACT_FULLVIS,
        ACT_GENSET, ACT_NETSET, ACT_SCREENSET, ACT_VIDEOSET, ACT_NICSET,
        ACT_RADIOSET, ACT_RKBPSSET, ACT_RSRVSET, ACT_BUFSET, ACT_RKBPS0, ACT_RKBPS_END = ACT_RKBPS0 + 5,
        ACT_BUF0, ACT_BUF_END = ACT_BUF0 + 2, ACT_RSRVAUTO, ACT_RSRVFAST, ACT_RSRV0,
@@ -1991,6 +1992,43 @@ static void mhi_apply(void)
     plex.mp3_card = caps.mpega_zz && !mhi_sel[0] && !own_mpega;
 }
 
+/* Settings > Sound > Low-pass filter: Paula's audio filter, switched by
+ * CIA-A's port A bit 1 (/LED, $BFE001), which also sets the power LED's
+ * brightness: 0 the filter on and the LED bright, as the Amiga starts up;
+ * 1 the filter bypassed and the LED dimmed (the A1000 has no switch). Kept in
+ * Ambiance/AudioFilter ("on", "off"; not set: on, the Amiga's own default),
+ * applied while Paula plays (AHI's own settings rule under AHI: the state
+ * found is left as it is), and the state found at the start put back on
+ * quitting. Modules' E0x (ProTracker's filter command) leave it alone
+ * (ptcore.c). */
+#define FILTER_VAR "Ambiance/AudioFilter"
+static BOOL filter_on = TRUE;
+static signed char filter_found = -1;   /* 1 on, 0 off as found at the start; -1 not read */
+
+static void filter_set(BOOL on)
+{
+    volatile UBYTE *pra = (volatile UBYTE *)0xBFE001;   /* (CIA-A's port A) */
+    Disable();                              /* (its other bits: read, written as they were) */
+    if (on)
+        *pra &= (UBYTE)~CIAF_LED;
+    else
+        *pra |= CIAF_LED;
+    Enable();
+}
+
+static void filter_apply(void)
+{
+    if (filter_found < 0)
+        filter_found = (*(volatile UBYTE *)0xBFE001 & CIAF_LED) ? 0 : 1;
+    filter_set(sound_ahi ? filter_found : filter_on);
+}
+
+static void filter_restore(void)
+{
+    if (filter_found >= 0)
+        filter_set(filter_found);
+}
+
 static void load_sound_out(void)
 {
     char v[48];
@@ -1999,6 +2037,17 @@ static void load_sound_out(void)
     GetVar((CONST_STRPTR)SOUND_VAR, (STRPTR)v, sizeof(v), GVF_GLOBAL_ONLY);
     sound_ahi = caps.ahi && !amb_stricmp(v, "ahi");
     sound_p14 = !amb_stricmp(v, "paula14");
+    v[0] = 0;
+    GetVar((CONST_STRPTR)FILTER_VAR, (STRPTR)v, sizeof(v), GVF_GLOBAL_ONLY);
+    filter_on = amb_stricmp(v, "off") != 0;
+    filter_apply();
+    {
+        char m[64];
+        sprintf(m, "%s as found, %s here%s", filter_found ? "on" : "off", filter_on ? "on" : "off",
+                sound_ahi ? " (AHI: left as found)" : "");
+        amb_log("sound: low-pass filter", m);
+    }
+    v[0] = 0;
     st_use_ahi(sound_ahi);
     st_use_paula14(sound_p14);
     nmhi = 0;
@@ -2823,6 +2872,13 @@ static void build_sound_settings(struct Page *p)
     if ((it = action_item(p, _("AHI: radio, Plex, music files"),
                           caps.ahi ? _("16-bit, its Preferences' mode") : _("not installed"),
                           ACT_SND_AHI, sound_ahi ? MARK_RADIO_ON : MARK_RADIO_OFF)) && !caps.ahi)
+        it->flags |= ITEM_DISABLED;
+    /* Paula's filter (filter_apply): greyed while AHI plays */
+    if ((it = action_item(p, _("Low-pass filter"),
+                          sound_ahi ? _("Paula's: not with AHI")
+                                    : _("softer treble, power LED bright; on as the Amiga starts"),
+                          ACT_SND_FILTER, filter_on && !sound_ahi ? MARK_CHECK_ON : MARK_CHECK_OFF)) &&
+        sound_ahi)
         it->flags |= ITEM_DISABLED;
     heading_item(p, _("MP3 decoder"));
     if ((it = action_item(p, "MP3: ambmpega.library",
@@ -12589,6 +12645,8 @@ static void act_action(struct Item *it)
             set_msg(_("ambmpega.library is not in Ambiance's Libs"));
         else if (it->action >= ACT_SND_MQ0 && it->action <= ACT_SND_MQ_END)
             set_msg(_("MHI and the ZZ9000's mpega.library decode MP3 at their best"));
+        else if (it->action == ACT_SND_FILTER)
+            set_msg(_("Paula's low-pass filter: not with AHI, which has its own settings"));
         return;
     }
     if (it->action == ACT_SCREENMODES)
@@ -12799,6 +12857,14 @@ static void act_action(struct Item *it)
                 : q == 2 ? _("MP3 at medium quality: about a tenth less work, 70 dB")
                          : _("MP3 quality by this Amiga's speed, measured at the first MP3 each run"));
     }
+    else if (it->action == ACT_SND_FILTER) {
+        filter_on = !filter_on;
+        save_setting(FILTER_VAR, filter_on ? "on" : "off");
+        filter_apply();
+        plex_settings_again(FALSE);         /* (its tick) */
+        set_msg(filter_on ? _("Low-pass filter on: softer treble, the power LED bright")
+                          : _("Low-pass filter off: brighter sound, the power LED dimmed"));
+    }
     else if (it->action == ACT_SND_PAULA || it->action == ACT_SND_AHI || it->action == ACT_SND_P14) {
         BOOL on = it->action == ACT_SND_AHI, p14 = it->action == ACT_SND_P14;
         if (on != sound_ahi || p14 != sound_p14) {
@@ -12806,6 +12872,7 @@ static void act_action(struct Item *it)
             sound_p14 = p14;
             st_use_ahi(on);
             st_use_paula14(p14);
+            filter_apply();                 /* (AHI: as found; Paula: as set) */
             save_setting(SOUND_VAR, on ? "ahi" : p14 ? "paula14" : "paula");
             sound_restart();                /* what plays: through it now */
             plex_settings_again(FALSE);
@@ -14928,6 +14995,7 @@ out:
         }
     }
     gfx_wb_watch_end();                 /* (Workbench's hook out: its process calls it) */
+    filter_restore();                   /* the audio filter as it was found */
     gfx_quit();
     icon_end();                         /* (the AppIcon, if iconified at the end) */
     if (ptr_blank)

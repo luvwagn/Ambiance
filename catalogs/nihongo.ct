@@ -805,6 +805,15 @@ AHI: ラジオ、Plex、音楽ファイル
 MSG_1AB0857C
 16ビット、環境設定のモード
 ; 16-bit, its Preferences' mode
+MSG_7D2BC621
+ローパスフィルター
+; Low-pass filter
+MSG_32F38F71
+Paulaのもの:AHIでは使えません
+; Paula's: not with AHI
+MSG_25E24789
+高音がやわらかく、電源LEDが明るい。Amiga起動時はオン
+; softer treble, power LED bright; on as the Amiga starts
 MSG_2DA3A6A5
 MP3デコーダー
 ; MP3 decoder
@@ -1780,6 +1789,9 @@ MHI未インストール (ドライバーはLIBS:MHI)
 MSG_104981CE
 ambmpega.libraryがAmbianceのLibsにありません
 ; ambmpega.library is not in Ambiance's Libs
+MSG_4F8DA1CF
+Paulaのローパスフィルター:AHIでは使えません(AHIには独自の設定があります)
+; Paula's low-pass filter: not with AHI, which has its own settings
 MSG_7AE98FE6
 今後開く局リストに適用
 ; Station lists opened from now on
@@ -1807,6 +1819,12 @@ MP3を中品質で: 処理が約1割少なく、70 dB
 MSG_44A547DD
 MP3品質をこのAmigaの速度で決定、起動ごとに最初のMP3で測定
 ; MP3 quality by this Amiga's speed, measured at the first MP3 each run
+MSG_3ED32F8A
+ローパスフィルター オン:高音がやわらかく、電源LEDが明るい
+; Low-pass filter on: softer treble, the power LED bright
+MSG_27CFF683
+ローパスフィルター オフ:音が明るく、電源LEDが暗い
+; Low-pass filter off: brighter sound, the power LED dimmed
 MSG_30D664DF
 AHI: ラジオ、Plex、音楽ファイル、modplugがミックスするモジュール（他はPaula）
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)
