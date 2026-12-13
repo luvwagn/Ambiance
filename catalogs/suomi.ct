@@ -805,6 +805,15 @@ AHI: radio, Plex, musiikkitiedostot
 MSG_1AB0857C
 16 bittiä, sen asetusten tila
 ; 16-bit, its Preferences' mode
+MSG_7D2BC621
+Alipäästösuodin
+; Low-pass filter
+MSG_32F38F71
+Paulan: ei AHI:n kanssa
+; Paula's: not with AHI
+MSG_25E24789
+pehmeämmät diskantit, virtavalo kirkas; päällä Amigan käynnistyessä
+; softer treble, power LED bright; on as the Amiga starts
 MSG_2DA3A6A5
 MP3-dekooderi
 ; MP3 decoder
@@ -1780,6 +1789,9 @@ MHI:tä ei ole asennettu (sen ajurit LIBS:MHI:ssä)
 MSG_104981CE
 ambmpega.library ei ole Ambiancen Libs-kansiossa
 ; ambmpega.library is not in Ambiance's Libs
+MSG_4F8DA1CF
+Paulan alipäästösuodin: ei AHI:n kanssa, jolla on omat asetuksensa
+; Paula's low-pass filter: not with AHI, which has its own settings
 MSG_7AE98FE6
 Tästä lähtien avatut asemaluettelot
 ; Station lists opened from now on
@@ -1807,6 +1819,12 @@ MP3 keskitason laadulla: noin kymmenesosan vähemmän työtä, 70 dB
 MSG_44A547DD
 MP3-laatu tämän Amigan nopeuden mukaan, mitataan joka käynnistyksen ensimmäisestä MP3:sta
 ; MP3 quality by this Amiga's speed, measured at the first MP3 each run
+MSG_3ED32F8A
+Alipäästösuodin päällä: pehmeämmät diskantit, virtavalo kirkas
+; Low-pass filter on: softer treble, the power LED bright
+MSG_27CFF683
+Alipäästösuodin pois: kirkkaampi ääni, virtavalo himmeä
+; Low-pass filter off: brighter sound, the power LED dimmed
 MSG_30D664DF
 AHI: radio, Plex, musiikkitiedostot, modplugin miksaamat moduulit (muut: Paula)
 ; AHI: radio, Plex, music files, modules modplug mixes (others: Paula)
