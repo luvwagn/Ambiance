@@ -7692,7 +7692,13 @@ static LONG viewer_run(const struct ItemList *l, LONG idx, BOOL slideshow)
     pv_let_go();                    /* the viewer takes the screen's colours over */
     lv_hold();                      /* (a layout: the classic drawing back) */
     vw_active = TRUE;
-    gfx_dbuf_stop(&g);              /* it draws straight onto the screen */
+    /* a screen with a colour table: straight onto it (its fades are the
+     * table's); a card's true-colour screen stays double buffered, the
+     * viewer's drawing shown with flips (gfx_present below, tr_show's): a
+     * picture written straight on showed as it was written, and the bar
+     * flickered as it was drawn again (Brian's A3000, ZZ9000) */
+    if (!g.truecolor)
+        gfx_dbuf_stop(&g);
     gfx_window_rmb(&g, 32767);      /* (the right button: Back, not the menus) */
     if (g.wb && vw_full && !gfx_fs_enter(&g))
         vw_full = FALSE;            /* full screen, as chosen before (from a window) */
@@ -7970,7 +7976,8 @@ static LONG viewer_run(const struct ItemList *l, LONG idx, BOOL slideshow)
         }
         if (view_pointer_shown() && (LONG)(now - ptr_until) >= 0 && !view_bar_has_buttons())
             view_pointer(&g, FALSE);        /* the mouse at rest: hidden again */
-        gfx_present(&g);                    /* a window: what changed, copied in */
+        gfx_present(&g);                    /* a window: what changed, copied in; double
+                                             * buffered: flipped */
         dbg_sleep_begin();
         WaitTOF();
         dbg_sleep_end();
