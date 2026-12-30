@@ -1674,6 +1674,34 @@ const char *mp_path(void) { return mp.path; }
 #define METER_RISE_MS 60
 #define METER_FALL_MS 350
 static ULONG meter_t;                   /* time_ms the meters last moved */
+
+/* The meters' style (Ambiance/MeterStyle, looked at once a second, so it
+ * can be tried while they move): how a sound's meter rises and falls, and
+ * what the level meters draw beside the bar (vis.c) */
+static struct MeterStyle mstyle = { "calm", 120, 600, 1, 1500, 0 };
+static ULONG mstyle_t;
+const struct MeterStyle *mp_meter_style(void)
+{
+    static const struct MeterStyle styles[] = {
+        /* name     rise  fall  trail trail_ms peak */
+        { "calm",    120,  600,  1,   1500,    0 },
+        { "vu",      300,  300,  0,      0,    0 },
+        { "peak",     80,  450,  0,      0,    1 },
+        { "lively",   60,  350,  1,   1100,    0 },
+        { "smooth",  200,  900,  1,   2000,    1 },
+    };
+    ULONG now = time_ms();
+    if (!mstyle_t || now - mstyle_t > 1000) {
+        char b[16];
+        int i;
+        mstyle_t = now;
+        if (GetVar((CONST_STRPTR)"Ambiance/MeterStyle", (STRPTR)b, sizeof(b), GVF_GLOBAL_ONLY) > 0)
+            for (i = 0; i < (int)(sizeof(styles) / sizeof(styles[0])); i++)
+                if (!strcmp(b, styles[i].name))
+                    mstyle = styles[i];
+    }
+    return &mstyle;
+}
 static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL sound)
 {
     int i;
@@ -1691,7 +1719,8 @@ static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL 
         if (sound) {
             /* a step of dt / (tau + dt) of the way: some 40% of it in
              * 40 ms rising, a tenth falling */
-            ULONG tau = h > mp.level[i] ? METER_RISE_MS : METER_FALL_MS;
+            const struct MeterStyle *ms = mp_meter_style();
+            ULONG tau = h > mp.level[i] ? ms->rise_ms : ms->fall_ms;
             if (h > mp.level[i])
                 mp.level[i] += (h - mp.level[i]) * dt / (tau + dt);
             else

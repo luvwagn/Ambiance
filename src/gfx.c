@@ -2491,6 +2491,37 @@ void gfx_close(struct Gfx *g)
     }
 }
 
+/* A UI colour's 0xRRGGBB (ui_palette32), and one between two of them,
+ * num/den of the way from a to b */
+ULONG gfx_ui_rgb(UBYTE pen)
+{
+    return ((ui_palette32[1 + pen * 3] >> 24) << 16) | ((ui_palette32[2 + pen * 3] >> 24) << 8) |
+           (ui_palette32[3 + pen * 3] >> 24);
+}
+ULONG gfx_mix_rgb(ULONG a, ULONG b, LONG num, LONG den)
+{
+    ULONG r = 0;
+    int sh;
+    for (sh = 0; sh <= 16; sh += 8) {
+        LONG ca = (LONG)((a >> sh) & 255), cb = (LONG)((b >> sh) & 255);
+        r |= (ULONG)(ca + (cb - ca) * num / den) << sh;
+    }
+    return r;
+}
+
+/* A block in any colour (0xRRGGBB), on a card's true-colour screen (no
+ * pen asked for: FillPixelArray); FALSE where there is none (a pen's
+ * screen), nothing drawn */
+BOOL gfx_fill_rgb(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, ULONG rgb)
+{
+    if (gfx_off || !g->truecolor || !CyberGfxBase || !g->rp)
+        return FALSE;
+    dirty = TRUE;
+    if (x1 >= x0 && y1 >= y0)
+        FillPixelArray(g->rp, (UWORD)x0, (UWORD)y0, (UWORD)(x1 - x0 + 1), (UWORD)(y1 - y0 + 1), rgb);
+    return TRUE;
+}
+
 void gfx_fill(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, UBYTE pen)
 {
     OFF_VOID;
