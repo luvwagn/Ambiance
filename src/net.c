@@ -1156,8 +1156,19 @@ int net_interfaces(struct NetIf *out, int max, const char *toward, ULONG *in_use
     *in_use = 0;
     if (!SocketBase)
         return -1;
-    if (SocketBaseTags(SBTM_GETREF(SBTC_HAVE_INTERFACE_API), (ULONG)&have, TAG_END) != 0)
-        have = 0;
+    /* (the tag-list calls, never SocketBaseTags or QueryInterfaceTags: the
+     * NDK's inlines for those are functions of their own, which call the
+     * file's SocketBase, the network process's, not this one. From the
+     * main task that stopped Brian's A3000 (PrismNet) with an illegal
+     * instruction as Settings > Networking opened.) */
+    {
+        struct TagItem t[2];
+        t[0].ti_Tag = SBTM_GETREF(SBTC_HAVE_INTERFACE_API);
+        t[0].ti_Data = (ULONG)&have;
+        t[1].ti_Tag = TAG_END;
+        if (SocketBaseTagList(t) != 0)
+            have = 0;
+    }
     if (have) {
         /* Roadshow: its list, each asked for its address, state, device */
         struct List *l = ObtainInterfaceList();
@@ -1172,9 +1183,19 @@ int net_interfaces(struct NetIf *out, int max, const char *toward, ULONG *in_use
                 memset(&a, 0, sizeof(a));
                 if (!nd->ln_Name)
                     continue;
-                QueryInterfaceTags((STRPTR)nd->ln_Name, IFQ_Address, (ULONG)&a, IFQ_State,
-                                   (ULONG)&state, IFQ_DeviceName, (ULONG)&dev, IFQ_DeviceUnit,
-                                   (ULONG)&unit, TAG_END);
+                {
+                    struct TagItem q[5];
+                    q[0].ti_Tag = IFQ_Address;
+                    q[0].ti_Data = (ULONG)&a;
+                    q[1].ti_Tag = IFQ_State;
+                    q[1].ti_Data = (ULONG)&state;
+                    q[2].ti_Tag = IFQ_DeviceName;
+                    q[2].ti_Data = (ULONG)&dev;
+                    q[3].ti_Tag = IFQ_DeviceUnit;
+                    q[3].ti_Data = (ULONG)&unit;
+                    q[4].ti_Tag = TAG_END;
+                    QueryInterfaceTagList((STRPTR)nd->ln_Name, q);
+                }
                 memset(f, 0, sizeof(*f));
                 amb_strlcpy(f->name, nd->ln_Name, sizeof(f->name));
                 memcpy(&f->ip, &a.sin_addr, 4);
