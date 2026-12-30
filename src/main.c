@@ -14949,6 +14949,11 @@ static int app_main(void)
                            np.flash >= 0 || np.rep >= 0 ||
                            (np_list_on() && mp_playing())) ? 40000 :
                           mp_playing() ? 120000 : 200000;  /* the header's bars dance */
+                /* the classic Now playing's level meters on a card, double
+                 * buffered: 50 a second, each flip a step half as big (at
+                 * 25 the bars moved in visible steps) */
+                if (np_live() && !lv_on() && g.truecolor && gfx_dbuf_active() && vis_active() == VIS_METERS)
+                    tick_us = 20000;
             tick_again:
                 if (running) {
                     treq->tr_node.io_Command = TR_ADDREQUEST;

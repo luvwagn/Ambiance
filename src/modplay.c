@@ -1660,23 +1660,27 @@ const char *mp_path(void) { return mp.path; }
 
 /* The meters, by the time gone (not by how often they are asked: a page,
  * the header and the visuals each ask, a tick, and the meters fell two or
- * three steps one tick and one the next), in steps of 40 ms:
- * - a module's: a note's start lifts its meter at once, falling 13/16 a
- *   step between: lively, a note at a time;
+ * three steps one tick and one the next):
+ * - a module's: a note's start lifts its meter at once, falling 13/16
+ *   each 40 ms between: lively, a note at a time;
  * - a sound's (a stream, a file, a mixed module): its peaks come a few
  *   steps apart (a buffer of the sound at a time), so a meter following
  *   them rose and fell a fifth ten times a second, its bars flickering
- *   (Brian's A3000, a stream: filmed). As a VU meter, it moves half way to
- *   a louder level a step and an eighth of the way to a quieter one. */
-static ULONG meter_t;                   /* time_ms the meters last stepped */
+ *   (Brian's A3000, a stream: filmed). As a VU meter, it follows them
+ *   through a low-pass of its own, quick to rise (METER_RISE_MS) and slow
+ *   to fall (METER_FALL_MS). By the time itself, not in whole 40 ms
+ *   steps: asked at 39 ms it stood still, at 41 it moved a whole step,
+ *   and the bars moved in fits (filmed again). */
+#define METER_RISE_MS 60
+#define METER_FALL_MS 350
+static ULONG meter_t;                   /* time_ms the meters last moved */
 static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL sound)
 {
     int i;
-    ULONG now = time_ms(), dt = meter_t ? now - meter_t : 40, k, n;
-    if (dt > 2000)
-        dt = 2000;
-    n = dt / 40;
-    meter_t = now - dt % 40;            /* (the part of a step not yet gone, kept) */
+    ULONG now = time_ms(), dt = meter_t ? now - meter_t : 40;
+    if (dt > 400)
+        dt = 400;
+    meter_t = now;
     for (i = 0; i < 4; i++) {
         ULONG h = hit[i] ? vol[i] : 0;
         if (!mp.running || mp.paused)
@@ -1685,14 +1689,17 @@ static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL 
             h = 64;
         h = h * mp_volume() / 64 * 256;
         if (sound) {
-            for (k = 0; k < n; k++)
-                if (h > mp.level[i])
-                    mp.level[i] += (h - mp.level[i] + 1) / 2;
-                else
-                    mp.level[i] -= (mp.level[i] - h) / 8;
+            /* a step of dt / (tau + dt) of the way: some 40% of it in
+             * 40 ms rising, a tenth falling */
+            ULONG tau = h > mp.level[i] ? METER_RISE_MS : METER_FALL_MS;
+            if (h > mp.level[i])
+                mp.level[i] += (h - mp.level[i]) * dt / (tau + dt);
+            else
+                mp.level[i] -= (mp.level[i] - h) * dt / (tau + dt);
         } else {
-            for (k = n; k && mp.level[i]; k--)
-                mp.level[i] = mp.level[i] * 13 / 16;
+            /* 13/16 each 40 ms: 3/16 of it gone, in proportion */
+            ULONG d = mp.level[i] * 3 * dt / (16 * 40);
+            mp.level[i] = d < mp.level[i] ? mp.level[i] - d : 0;
             if (h > mp.level[i])
                 mp.level[i] = h;
         }
