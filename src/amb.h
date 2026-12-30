@@ -719,6 +719,8 @@ struct MeterStyle {
     UBYTE trail;                /* the level meters: a fading trail where it fell */
     UWORD trail_ms;             /* ...falling a whole meter in this */
     UBYTE peak;                 /* ...a peak marker, held a second, then falling */
+    UWORD sample_ms;            /* a sound's meter: nonzero, the loudest of each window this
+                                 * long, glided to over the next (no low-pass) */
 };
 const struct MeterStyle *mp_meter_style(void);
 struct MpStatus {

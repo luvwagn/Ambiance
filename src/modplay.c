@@ -1674,21 +1674,24 @@ const char *mp_path(void) { return mp.path; }
 #define METER_RISE_MS 60
 #define METER_FALL_MS 350
 static ULONG meter_t;                   /* time_ms the meters last moved */
+static struct { ULONG max[4], from[4], to[4], t0[4]; } mg;   /* (a style's windows: sample_ms) */
 
 /* The meters' style (Ambiance/MeterStyle, looked at once a second, so it
  * can be tried while they move): how a sound's meter rises and falls, and
  * what the level meters draw beside the bar (vis.c) */
-static struct MeterStyle mstyle = { "calm", 120, 600, 1, 1500, 0 };
+static struct MeterStyle mstyle = { "calm", 120, 600, 1, 1500, 0, 0 };
 static ULONG mstyle_t;
 const struct MeterStyle *mp_meter_style(void)
 {
     static const struct MeterStyle styles[] = {
-        /* name     rise  fall  trail trail_ms peak */
-        { "calm",    120,  600,  1,   1500,    0 },
-        { "vu",      300,  300,  0,      0,    0 },
-        { "peak",     80,  450,  0,      0,    1 },
-        { "lively",   60,  350,  1,   1100,    0 },
-        { "smooth",  200,  900,  1,   2000,    1 },
+        /* name     rise  fall  trail trail_ms peak sample */
+        { "calm",    120,  600,  1,   1500,    0,    0 },
+        { "vu",      300,  300,  0,      0,    0,    0 },
+        { "peak",     80,  450,  0,      0,    1,    0 },
+        { "lively",   60,  350,  1,   1100,    0,    0 },
+        { "smooth",  200,  900,  1,   2000,    1,    0 },
+        { "anim",      0,    0,  0,      0,    0,  120 },
+        { "anim2",     0,    0,  0,      0,    1,  200 },
     };
     ULONG now = time_ms();
     if (!mstyle_t || now - mstyle_t > 1000) {
@@ -1716,7 +1719,26 @@ static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL 
         if (h > 64)
             h = 64;
         h = h * mp_volume() / 64 * 256;
-        if (sound) {
+        if (sound && mp_meter_style()->sample_ms) {
+            /* the loudest of each window, glided to over the next (an
+             * ease in and out): a few smooth moves a second, not a nudge
+             * for each peak (Brian's idea) */
+            const struct MeterStyle *ms = mp_meter_style();
+            ULONG t = now - mg.t0[i], f;
+            if (h > mg.max[i])
+                mg.max[i] = h;
+            if (t >= ms->sample_ms) {
+                mg.from[i] = mp.level[i];
+                mg.to[i] = mg.max[i];
+                mg.max[i] = h;
+                mg.t0[i] = now;
+                t = 0;
+            }
+            f = t * 1024 / ms->sample_ms;                      /* 0..1024 */
+            f = f * f * (3 * 1024 - 2 * f) / (1024 * 1024);    /* smoothstep */
+            mp.level[i] = mg.to[i] >= mg.from[i] ? mg.from[i] + (mg.to[i] - mg.from[i]) * f / 1024
+                                                 : mg.from[i] - (mg.from[i] - mg.to[i]) * f / 1024;
+        } else if (sound) {
             /* a step of dt / (tau + dt) of the way: some 40% of it in
              * 40 ms rising, a tenth falling */
             const struct MeterStyle *ms = mp_meter_style();
