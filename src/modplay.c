@@ -1679,12 +1679,14 @@ static struct { ULONG max[4], from[4], to[4], t0[4]; } mg;   /* (a style's windo
 /* The meters' style (Ambiance/MeterStyle, looked at once a second, so it
  * can be tried while they move): how a sound's meter rises and falls, and
  * what the level meters draw beside the bar (vis.c) */
-static struct MeterStyle mstyle = { "glide", 0, 0, 1, 2500, 0, 70, 1 };
+static struct MeterStyle mstyle = { "level", 40, 250, 0, 0, 0, 0, 0 };
 static ULONG mstyle_t;
 const struct MeterStyle *mp_meter_style(void)
 {
     static const struct MeterStyle styles[] = {
         /* name     rise  fall  trail trail_ms peak sample soft */
+        { "level",    40,  250,  0,      0,    0,    0,   0 },
+        { "level2",   60,  400,  0,      0,    1,    0,   0 },
         { "glide",     0,    0,  1,   2500,    0,   70,   1 },
         { "glide2",    0,    0,  0,      0,    1,   90,   1 },
         { "glide3",    0,    0,  0,      0,    0,   50,   1 },

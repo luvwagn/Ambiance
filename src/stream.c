@@ -559,6 +559,58 @@ static char mhi_driver[160];        /* Settings > Sound: MP3 by this MHI driver 
 static BOOL card_mpega;             /* mpega.library is the ZZ9000 SDK's: it decodes on the card */
 struct Library *MHIBase;            /* the MHI driver's (the playback process's, while it plays) */
 
+/* ---------------------------------------------------------- the level heard
+ * The meters' level, a block of LV_SUB samples at a time as the buffers
+ * are filled, each kept with where it lies in the sound; st_info gives the
+ * loudest of those heard since it was last asked (where the sound is: a
+ * buffer behind what has been given, lv.lag). It gave the loudest of the
+ * buffer last filled, at once: a burst every buffer (some 93 ms, Paula's
+ * half and AHI's), ahead of the sound, falling between, and the meters
+ * pumped ten times a second (Brian's A3000, filmed). Each block's level
+ * is its average loudness (the mean of |sample|, doubled: a sine at half
+ * scale fills the meter), not its loudest sample: steadier, as a VU
+ * meter's. */
+#define LV_SUB 256
+#define LV_N   64
+static struct {
+    ULONG pos[LV_N];                /* where each block ends (in st.f_out's samples) */
+    UBYTE l[LV_N], r[LV_N];         /* its level, 0-128 */
+    volatile UWORD head;            /* the next to write (the playback process) */
+    ULONG acc_l, acc_r, n;          /* the block being added up */
+    ULONG lag;                      /* samples given, not yet heard: a buffer */
+    ULONG read_pos;                 /* st_info's: heard up to here */
+    UBYTE last_l, last_r;
+    BOOL any;
+} lv;
+
+static void lv_reset(void)
+{
+    lv.head = 0;
+    lv.acc_l = lv.acc_r = lv.n = 0;
+    lv.read_pos = 0;
+    lv.last_l = lv.last_r = 0;
+    lv.any = FALSE;
+}
+
+/* A sample's loudness added (0-128 a side, at shift 0: shift brings
+ * 16-bit ones there); a block's whole kept with o, where it ends */
+#define LV_ADD(al, ar, o, shift)                                             \
+    do {                                                                     \
+        lv.acc_l += (al);                                                    \
+        lv.acc_r += (ar);                                                    \
+        if (++lv.n == LV_SUB) {                                              \
+            ULONG ml = (lv.acc_l >> (shift)) * 3 / LV_SUB,                   \
+                  mr = (lv.acc_r >> (shift)) * 3 / LV_SUB;                   \
+            UWORD hh = lv.head;                                              \
+            lv.pos[hh] = (o) + 1;                                            \
+            lv.l[hh] = (UBYTE)(ml > 128 ? 128 : ml);                         \
+            lv.r[hh] = (UBYTE)(mr > 128 ? 128 : mr);                         \
+            lv.head = (UWORD)((hh + 1) & (LV_N - 1));                        \
+            lv.acc_l = lv.acc_r = lv.n = 0;                                  \
+            lv.any = TRUE;                                                   \
+        }                                                                    \
+    } while (0)
+
 /* ---------------------------------------------------------- Paula */
 /* A half of Paula's buffer from the FIFO (the process, when woken). */
 static void fill_half(int half)
@@ -586,6 +638,7 @@ static void fill_half(int half)
                 pl = aa;
             if (bb > pr)
                 pr = bb;
+            LV_ADD(aa, bb, o, 0);
         }
         for (; i < HALF; i++)
             l[i] = r[i] = ll[i] = rl[i] = 0;
@@ -600,10 +653,12 @@ static void fill_half(int half)
                 pl = aa;
             if (bb > pr)
                 pr = bb;
+            LV_ADD(aa, bb, o, 0);
         }
         for (; i < HALF; i++)
             l[i] = r[i] = 0;
     }
+    lv.lag = HALF;
     if (n < HALF && st.state == ST_PLAYING && !st.quiet)
         st.underruns++;
     st.f_out += n;
@@ -737,7 +792,9 @@ static void ahi_fill(int k)
             pl = aa;
         if (cc > pr)
             pr = cc;
+        LV_ADD(aa, cc, o, 8);
     }
+    lv.lag = AHI_FRAMES;
     for (; i < AHI_FRAMES; i++)
         b[2 * i] = b[2 * i + 1] = 0;
     if (n < AHI_FRAMES && !st.paused && st.state == ST_PLAYING && !st.quiet)
@@ -5798,6 +5855,7 @@ BOOL st_start(const char *url, UWORD master, UWORD cpu, BOOL finite, ULONG range
     st.flac = FALSE;
     st.mp3_bytes = 0;
     st.peak_l = st.peak_r = 0;
+    lv_reset();
     st.quit = st.started = st.paused = FALSE;
     st.master = master;
     st.sig = -1;
@@ -6198,6 +6256,30 @@ void st_info(struct StInfo *i)
     }
     i->peak_l = st.peak_l;
     i->peak_r = st.peak_r;
+    if (lv.any && !(st.mhi && st.started)) {
+        /* the loudest block heard since last asked (none new: as it was) */
+        ULONG heard = st.f_out - lv.lag;
+        UBYTE ml = 0, mr = 0;
+        BOOL got = FALSE;
+        int k;
+        for (k = 0; k < LV_N; k++) {
+            ULONG p = lv.pos[k];
+            if ((LONG)(p - lv.read_pos) > 0 && (LONG)(p - heard) <= 0) {
+                if (lv.l[k] > ml)
+                    ml = lv.l[k];
+                if (lv.r[k] > mr)
+                    mr = lv.r[k];
+                got = TRUE;
+            }
+        }
+        if (got) {
+            lv.last_l = ml;
+            lv.last_r = mr;
+            lv.read_pos = heard;
+        }
+        i->peak_l = st.paused ? 0 : lv.last_l;
+        i->peak_r = st.paused ? 0 : lv.last_r;
+    }
     {
         /* the peak falls by the time gone, not by how often it is read (a
          * tick reads it two or three times: the meters fell unevenly) */
