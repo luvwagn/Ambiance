@@ -649,8 +649,9 @@ static void ilbm_taps(ULONG sn, ULONG dn, UWORD *first, UWORD *wt, int k)
 {
     ULONG s256 = sn * 256 / dn, win = s256 < 512 ? 512 : s256, d;
     for (d = 0; d < dn; d++) {
+        ULONG sum = 0, big = 0;
+        int j, jb = 0;
         LONG c = (LONG)((2 * d + 1) * sn * 128 / dn), a = c - (LONG)win / 2, b = c + (LONG)win / 2, i0;
-        int j;
         if (a < 0)
             a = 0;
         if (b > (LONG)(sn * 256))
@@ -664,7 +665,21 @@ static void ilbm_taps(ULONG sn, ULONG dn, UWORD *first, UWORD *wt, int k)
             if (hi > b)
                 hi = b;
             wt[d * k + j] = (UWORD)(hi > lo ? hi - lo : 0);
+            sum += wt[d * k + j];
         }
+        /* made to add up to 256 (the edges' windows are cut short): the
+         * filter then shifts where it divided, three divisions a pixel
+         * each way (1.1 s for LSOH's 320 x 256 made 318 x 255 on a 68060) */
+        if (!sum)
+            sum = 1;
+        for (j = 0; j < k; j++) {
+            ULONG v = ((ULONG)wt[d * k + j] * 256 + sum / 2) / sum;
+            wt[d * k + j] = (UWORD)v;
+            big += v;
+            if (wt[d * k + j] > wt[d * k + jb])
+                jb = j;
+        }
+        wt[d * k + jb] = (UWORD)(wt[d * k + jb] + 256 - big);   /* (the rounding's) */
     }
 }
 
@@ -843,7 +858,11 @@ static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL 
 
     rb = ((sw + 15) >> 4) << 1;
     np = planes + (masking == 1 ? 1 : 0);
-    if (maxcol <= THUMB_DEEP && dw <= sw && dh <= sh && (dw < sw || dh < sh)) {
+    /* (made smaller by under a sixteenth: one row or column in so many
+     * dropped, as good to the eye; the averaging cost 0.4 s on a 68060
+     * for 320 x 256 into Classic's 255 lines, sampling 45 ms) */
+    if (maxcol <= THUMB_DEEP && dw <= sw && dh <= sh && (dw < sw || dh < sh) &&
+        (dw * 16 < sw * 15 || dh * 16 < sh * 15)) {
         /* true colour (a layout's), made smaller: each small pixel the
          * weighted average of the big ones under it, over at least two of
          * them each way (ilbm_taps). Picked one in so many, a screenshot's
@@ -854,7 +873,9 @@ static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL 
         int kx = ilbm_taps_n(sw, dw), ky = ilbm_taps_n(sh, dh);
         UWORD *fx = AllocVec(dw * sizeof(UWORD), MEMF_ANY), *fy = AllocVec(dh * sizeof(UWORD), MEMF_ANY);
         UWORD *wx = AllocVec(dw * kx * sizeof(UWORD), MEMF_ANY), *wy = AllocVec(dh * ky * sizeof(UWORD), MEMF_ANY);
-        ULONG *srow = AllocVec(sw * 4, MEMF_ANY), *tmp = AllocVec(dw * sh * 4, MEMF_ANY | MEMF_CLEAR);
+        /* (room past the ends for taps of no weight: read, times 0) */
+        ULONG *srow = AllocVec((sw + kx) * 4, MEMF_ANY | MEMF_CLEAR),
+              *tmp = AllocVec(dw * (sh + ky) * 4, MEMF_ANY | MEMF_CLEAR);
         LONG k;
         row = AllocVec(rb * np, MEMF_ANY);
         chunky = AllocVec(rb * 8, MEMF_ANY);
@@ -907,41 +928,32 @@ static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL 
                 }
             }
             for (x = 0; x < dw; x++) {
-                ULONG r = 0, g = 0, bl = 0, wsum = 0;
+                /* red and blue side by side in one long, green in another:
+                 * weights of 256 in all keep each in its 16 bits */
+                ULONG rb2 = 0x00800080UL, g2 = 0x8000UL;
                 const UWORD *w = wx + x * kx;
+                const ULONG *sp = srow + fx[x];
                 for (k = 0; k < kx; k++) {
-                    ULONG i = fx[x] + k, c;
-                    if (!w[k] || i >= sw)
-                        continue;
-                    c = srow[i];
-                    r += ((c >> 16) & 255) * w[k];
-                    g += ((c >> 8) & 255) * w[k];
-                    bl += (c & 255) * w[k];
-                    wsum += w[k];
+                    ULONG c = sp[k], wk = w[k];
+                    rb2 += (c & 0xFF00FFUL) * wk;
+                    g2 += (c & 0xFF00UL) * wk;
                 }
-                if (!wsum)
-                    wsum = 1;
-                tr[x] = ((r + wsum / 2) / wsum << 16) | ((g + wsum / 2) / wsum << 8) | (bl + wsum / 2) / wsum;
+                tr[x] = ((rb2 >> 8) & 0xFF00FFUL) | ((g2 >> 8) & 0xFF00UL);
             }
         }
         for (sy = 0; sy < dh; sy++) {       /* then made short, a column at a time */
             const UWORD *w = wy + sy * ky;
             ULONG *o = d->argb + sy * dw;
+            const ULONG *col = tmp + (ULONG)fy[sy] * dw;
             for (x = 0; x < dw; x++) {
-                ULONG r = 0, g = 0, bl = 0, wsum = 0;
+                ULONG rb2 = 0x00800080UL, g2 = 0x8000UL;
+                const ULONG *cp = col + x;
                 for (k = 0; k < ky; k++) {
-                    ULONG i = fy[sy] + k, c;
-                    if (!w[k] || i >= sh)
-                        continue;
-                    c = tmp[i * dw + x];
-                    r += ((c >> 16) & 255) * w[k];
-                    g += ((c >> 8) & 255) * w[k];
-                    bl += (c & 255) * w[k];
-                    wsum += w[k];
+                    ULONG c = cp[k * dw], wk = w[k];
+                    rb2 += (c & 0xFF00FFUL) * wk;
+                    g2 += (c & 0xFF00UL) * wk;
                 }
-                if (!wsum)
-                    wsum = 1;
-                o[x] = ((r + wsum / 2) / wsum << 16) | ((g + wsum / 2) / wsum << 8) | (bl + wsum / 2) / wsum;
+                o[x] = ((rb2 >> 8) & 0xFF00FFUL) | ((g2 >> 8) & 0xFF00UL);
             }
         }
         FreeVec(fx);
