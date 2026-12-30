@@ -59,7 +59,7 @@
 #include <stdio.h>
 #include "../zzprobe/stackcall.h"
 
-static const char __attribute__((used)) version[] = "$VER: ambbench 1.2 (30.12.2026)";
+static const char __attribute__((used)) version[] = "$VER: ambbench 1.3 (30.12.2026)";
 
 extern struct ExecBase *SysBase;
 struct Device *TimerBase;
@@ -902,6 +902,79 @@ static void rtg_on(struct RastPort *rp, const char *where, LONG sw, LONG sh)
     }
 }
 
+/* Double buffering as Ambiance does it (gfx.c: AllocScreenBuffer, then
+ * ChangeScreenBuffer and the "safe to write" message): whether a flip
+ * waits for the card's vertical blank (flips at the refresh rate) or
+ * happens at once (a tear where the beam was); and how long after the
+ * flip the old buffer is said to be free */
+static void rtg_flips(struct Screen *scr)
+{
+    struct ScreenBuffer *sb[2] = { NULL, NULL };
+    struct MsgPort *safe = CreateMsgPort();
+    ULONG t0, t1, us, safe_us = 0, safe_max = 0, i, n = quick ? 30 : 120, fails = 0;
+    int back = 1;
+    char line[200];
+    sayf("  double buffering (AllocScreenBuffer, ChangeScreenBuffer):");
+    if (!safe)
+        return;
+    sb[0] = AllocScreenBuffer(scr, NULL, SB_SCREEN_BITMAP);
+    sb[1] = sb[0] ? AllocScreenBuffer(scr, NULL, SB_COPY_BITMAP) : NULL;
+    if (!sb[1]) {
+        sayf("    no second buffer");
+        goto out;
+    }
+    for (i = 0; i < 2; i++) {
+        sb[i]->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort = safe;
+        sb[i]->sb_DBufInfo->dbi_DispMessage.mn_ReplyPort = NULL;
+    }
+    t0 = now_us();
+    for (i = 0; i < n && !stop(); i++) {
+        ULONG ts, tf;
+        struct RastPort rp;
+        InitRastPort(&rp);
+        rp.BitMap = sb[back]->sb_BitMap;
+        FillPixelArray(&rp, 0, 0, (UWORD)scr->Width, (UWORD)(scr->Height / 2), (i & 1) ? 0x203040UL : 0x405060UL);
+        tf = now_us();
+        while (!ChangeScreenBuffer(scr, sb[back])) {
+            fails++;
+            WaitTOF();
+        }
+        ts = now_us();
+        while (!GetMsg(safe))
+            WaitPort(safe);
+        us = now_us() - ts;
+        safe_us += us;
+        if (us > safe_max)
+            safe_max = us;
+        (void)tf;
+        back ^= 1;
+    }
+    t1 = now_us();
+    if (i) {
+        ULONG per = (t1 - t0) / i;
+        sprintf(line, "    %ld flips in %ld ms: %ld.%01ld ms a flip (%ld a second)%s", (long)i, (long)((t1 - t0) / 1000),
+                (long)(per / 1000), (long)(per / 100 % 10), (long)(per ? 1000000 / per : 0),
+                per < 5000 ? "  - NOT waiting for the vertical blank: a flip can tear" :
+                "  - paced by the display's refresh");
+        sayf(line);
+        sprintf(line, "    the old buffer free %ld.%01ld ms after a flip on average (longest %ld.%01ld ms); %ld flips refused at first",
+                (long)(safe_us / i / 1000), (long)(safe_us / i / 100 % 10), (long)(safe_max / 1000),
+                (long)(safe_max / 100 % 10), (long)fails);
+        sayf(line);
+    }
+out:
+    if (sb[1]) {
+        while (!ChangeScreenBuffer(scr, sb[0]))
+            WaitTOF();
+        while (!GetMsg(safe))
+            WaitPort(safe);
+        FreeScreenBuffer(scr, sb[1]);
+    }
+    if (sb[0])
+        FreeScreenBuffer(scr, sb[0]);
+    DeleteMsgPort(safe);
+}
+
 static void bench_rtg(void)
 {
     struct Screen *wb, *scr = NULL;
@@ -973,6 +1046,8 @@ static void bench_rtg(void)
         }
     } else if (!brk)
         sayf("  (no canvas bitmap on the card)");
+    if (!stop())
+        rtg_flips(scr);
 out:
     if (canvas)
         FreeBitMap(canvas);
@@ -1031,7 +1106,7 @@ static ULONG run(void *unused)
     dt.dat_StrTime = (STRPTR)clock;
     date[0] = clock[0] = 0;
     DateToStr(&dt);
-    sprintf(line, "======== ambbench 1.2, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
+    sprintf(line, "======== ambbench 1.3, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
     sayf(line);
     machine();
     if (!only || same(only, "MEM"))
