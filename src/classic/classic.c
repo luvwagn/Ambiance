@@ -1081,6 +1081,17 @@ static void cv_picture(struct Page *p)
         pv_draw_text(p);                    /* now with the picture's size */
 }
 
+/* An ANIM's frames, counted after its picture came: its lines again */
+static void cv_counted(struct Page *p, const struct PicInfo *pi)
+{
+    if (!p->pics || !g.pic.uncounted)
+        return;
+    g.pic.frames = pi->frames;
+    g.pic.ms = pi->ms;
+    g.pic.uncounted = 0;
+    pv_draw_text(p);
+}
+
 static void cv_tick(struct Page *p)
 {
     (void)p;
@@ -1089,7 +1100,7 @@ static void cv_tick(struct Page *p)
 
 const struct DetView classic_view = {
     cv_has_pane, cv_start, cv_shots, cv_job, pv_keeps, cv_clear_picture, cv_clear_all, style_preview,
-    cv_begin, plex_pv_draw, cv_empty, cv_no_picture, cv_text, cv_picture, cv_tick
+    cv_begin, plex_pv_draw, cv_empty, cv_no_picture, cv_text, cv_picture, cv_tick, cv_counted
 };
 
 /* A menu label for the preview: the font shown has no Far East

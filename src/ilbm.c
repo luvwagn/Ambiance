@@ -183,10 +183,12 @@ void anim_fact_put(BPTR fh, const char *path, ULONG frames, ULONG ms)
 
 /* An ANIM's frames from here on, and their time: a few bytes of each
  * read, the rest passed by; frames and jiffies: those counted already. */
-static void count_frames(BPTR fh, struct PicInfo *pi, ULONG frames, ULONG jiffies)
+static void count_frames(BPTR fh, struct PicInfo *pi, ULONG frames, ULONG jiffies,
+                         volatile UBYTE *cancel)
 {
     UBYTE h[52];
-    while (frames < 20000 && Read(fh, h, 12) == 12 && amb_be32(h) == ID('F', 'O', 'R', 'M')) {
+    while (frames < 20000 && !(cancel && *cancel) && Read(fh, h, 12) == 12 &&
+           amb_be32(h) == ID('F', 'O', 'R', 'M')) {
         LONG len = amb_be32(h + 4) - 4, got = 0;
         if (len < 0)
             break;
@@ -239,6 +241,7 @@ static UBYTE *read_file(const char *path, ULONG *len, BOOL *anim, struct PicInfo
     memset(head, 0, sizeof(head));
     pi->frames = 0;
     pi->ms = 0;
+    pi->uncounted = 0;
     if (!fh)
         return NULL;
     if (Read(fh, head, 12) == 12 && amb_be32(head) == ID('F', 'O', 'R', 'M') &&
@@ -665,8 +668,58 @@ static void ilbm_taps(ULONG sn, ULONG dn, UWORD *first, UWORD *wt, int k)
     }
 }
 
+static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                              LONG maxcol, struct PicInfo *pi, BOOL quick);
+
 struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole, LONG maxcol,
                          struct PicInfo *pi)
+{
+    return thumb_of(path, w, h, tall, whole, maxcol, pi, FALSE);
+}
+
+struct Thumb *ilbm_thumb_quick(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                               LONG maxcol, struct PicInfo *pi)
+{
+    return thumb_of(path, w, h, tall, whole, maxcol, pi, TRUE);
+}
+
+/* An ANIM's frames counted from its start (its first frame and any
+ * sounds before it passed by), unless known */
+BOOL ilbm_anim_count(const char *path, ULONG *frames, ULONG *ms, volatile UBYTE *cancel)
+{
+    struct Process *me = (struct Process *)FindTask(NULL);
+    APTR oldwin = me->pr_WindowPtr;
+    struct PicInfo pi;
+    UBYTE head[12];
+    BPTR fh;
+    BOOL ok = FALSE;
+    *frames = *ms = 0;
+    me->pr_WindowPtr = (APTR)-1;
+    fh = Open((CONST_STRPTR)path, MODE_OLDFILE);
+    me->pr_WindowPtr = oldwin;
+    if (!fh)
+        return FALSE;
+    if (Read(fh, head, 12) == 12 && amb_be32(head) == ID('F', 'O', 'R', 'M') &&
+        amb_be32(head + 8) == ID('A', 'N', 'I', 'M')) {
+        if (anim_fact_get(fh, path, frames, ms)) {
+            ok = TRUE;
+        } else {
+            memset(&pi, 0, sizeof(pi));
+            count_frames(fh, &pi, 0, 0, cancel);
+            if (!(cancel && *cancel) && pi.frames) {
+                *frames = pi.frames;
+                *ms = pi.ms;
+                anim_fact_put(fh, path, pi.frames, pi.ms);
+                ok = TRUE;
+            }
+        }
+    }
+    Close(fh);
+    return ok;
+}
+
+static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                              LONG maxcol, struct PicInfo *pi, BOOL quick)
 {
     UBYTE *file, *row = NULL;
     const UBYTE *p, *e, *bmhd = NULL, *cmap = NULL, *body = NULL;
@@ -734,8 +787,10 @@ struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole
         if (anim_fact_get(afh, path, &kf, &kms)) {
             pi->frames = kf > 65535 ? 65535 : kf;   /* counted before */
             pi->ms = kms;
+        } else if (quick) {
+            pi->uncounted = 1;              /* (a thousand frames: seconds, even from a card) */
         } else {
-            count_frames(afh, pi, frames, jif);
+            count_frames(afh, pi, frames, jif, NULL);
             anim_fact_put(afh, path, pi->frames, pi->ms);
         }
         Close(afh);

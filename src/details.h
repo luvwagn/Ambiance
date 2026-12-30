@@ -30,6 +30,8 @@ struct DetView {
     void (*text)(struct Page *p);           /* det.tj came */
     void (*picture)(struct Page *p);        /* det.sj came (after the text) */
     void (*tick)(struct Page *p);           /* begun: waiting (Classic's spinner) */
+    void (*counted)(struct Page *p, const struct PicInfo *pi);  /* an ANIM's frames came
+                                             * (det.cj), after its picture */
 };
 
 struct Det {
@@ -39,7 +41,9 @@ struct Det {
     BOOL pending;               /* asked for, waiting for the selection to rest (due) */
     ULONG due, since;           /* when to read; when the selection came to rest on it */
     struct LJob *tj, *sj;       /* its text and picture: shown or waited for */
+    struct LJob *cj;            /* an ANIM's frames counted, after its picture (LJ_ANIMCOUNT) */
     BOOL text_shown, pic_shown; /* ...given to the view */
+    BOOL count_shown;           /* cj's given to the view (or none wanted) */
     BOOL has_box;               /* it has a picture (a place for one) */
     BOOL clicked;               /* the selection made by a click (a double-click's time first) */
     LONG dir;                   /* the way the list last moved: read ahead that way */
