@@ -426,6 +426,14 @@ build/ambbench: tools/ambbench/ambbench.c tools/zzprobe/stackcall.h build/c2p68k
 		-Iextras/mpegv/include -s -o $@ $< src/ham8.c build/c2p68k.o build/pens68k.o build/ham8_68k.o -lamiga
 ambbench: build/ambbench
 
+# ptrpath: the pointer moved along a line the same way each time (and
+# clicked), to time what a program does under it (Debug's hover lines)
+build/ptrpath: tools/ptrpath/ptrpath.c
+	@mkdir -p build
+	@echo "  CC    $<"
+	@$(CC) -O2 -m68020-60 -noixemul -Wall -Wno-pointer-sign -s -o $@ $< -lamiga
+ptrpath: build/ptrpath
+
 test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
