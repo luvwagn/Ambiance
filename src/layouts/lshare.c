@@ -45,9 +45,35 @@ int accel(int dir)
 }
 
 /* ---------------------------------------------------------------- the frame of a screen */
+/* The limit every clip is kept inside (ls_limit): a hover drawn again
+ * draws the whole screen as ever, but only the places that change reach
+ * the card */
+static LONG lim_x0, lim_y0, lim_x1 = 0x7fff, lim_y1 = 0x7fff;
+void ls_limit(LONG x0, LONG y0, LONG x1, LONG y1)
+{
+    lim_x0 = x0;
+    lim_y0 = y0;
+    lim_x1 = x1;
+    lim_y1 = y1;
+}
+void ls_limit_none(void)
+{
+    ls_limit(0, 0, 0x7fff, 0x7fff);
+}
+void ls_clip(LONG x0, LONG y0, LONG x1, LONG y1)
+{
+    if (x0 < lim_x0) x0 = lim_x0;
+    if (y0 < lim_y0) y0 = lim_y0;
+    if (x1 > lim_x1) x1 = lim_x1;
+    if (y1 > lim_y1) y1 = lim_y1;
+    if (x1 < x0) x1 = x0;
+    if (y1 < y0) y1 = y0;
+    H->clip((WORD)x0, (WORD)y0, (WORD)x1, (WORD)y1);
+}
+
 void background(void)
 {
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     H->vgrad(0, 0, W, HT, ls_top, ls_bottom);
 }
 
@@ -449,15 +475,19 @@ LONG rinset16(LONG j, LONG h, LONG r)
 
 void rshape(LONG x, LONG y, LONG w, LONG h, LONG r, ULONG c)
 {
-    LONG j;
+    /* rows with the same inset as one fill: the straight middle is one,
+     * not a call a row (a card's call costs far more than its pixels) */
+    LONG j, j1;
     if (r * 2 > h)
         r = h / 2;
     if (r * 2 > w)
         r = w / 2;
-    for (j = 0; j < h; j++) {
+    for (j = 0; j < h; j = j1) {
         LONG in = (rinset16(j, h, r) + 8) / 16;
+        for (j1 = j + 1; j1 < h && (rinset16(j1, h, r) + 8) / 16 == in; j1++)
+            ;
         if (w - 2 * in > 0)
-            H->fill((WORD)(x + in), (WORD)(y + j), (WORD)(w - 2 * in), 1, c);
+            H->fill((WORD)(x + in), (WORD)(y + j), (WORD)(w - 2 * in), (WORD)(j1 - j), c);
     }
 }
 

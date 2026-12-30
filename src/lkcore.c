@@ -128,15 +128,33 @@ static long chunk_rows(const struct LkOut *o, long w)
     return k < 1 ? 1 : k;
 }
 
+static void vgrad_draw(struct LkOut *o, long x, long y, long w, long h, long vx, long vy, long vw, long vh,
+                       unsigned long top, unsigned long bottom);
 void lk_vgrad(struct LkOut *o, long x, long y, long w, long h, unsigned long top, unsigned long bottom)
 {
-    long vx = x, vy = y, vw = w, vh = h, r, r1;
+    long vx = x, vy = y, vw = w, vh = h;
     if (top == bottom || h <= 1) {
         lk_fill(o, x, y, w, h, top);
         return;
     }
     if (!clip(o, &vx, &vy, &vw, &vh))
         return;
+    /* the output may keep it as drawn (lkit.c: a bitmap on the card) and
+     * put it back with the card's blitter: a dithered gradient is pixels
+     * written by the CPU, the slowest drawing there is */
+    if (o->grad && o->grad(o->ctx, LKG_USE, x, y, w, h, vx, vy, vw, vh, top, bottom))
+        return;
+    vgrad_draw(o, x, y, w, h, vx, vy, vw, vh, top, bottom);
+    if (o->grad && vx == x && vy == y && vw == w && vh == h)
+        o->grad(o->ctx, LKG_KEEP, x, y, w, h, vx, vy, vw, vh, top, bottom);
+}
+
+static void vgrad_draw(struct LkOut *o, long x, long y, long w, long h, long vx, long vy, long vw, long vh,
+                       unsigned long top, unsigned long bottom)
+{
+    long r, r1;
+    (void)x;
+    (void)w;
     if (!dithered(o) || o->bufn < vw) {
         /* rows of the same colour as one fill */
         for (r = vy - y; r < vy - y + vh; r = r1) {

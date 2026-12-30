@@ -119,13 +119,13 @@ static void top_right_again(BOOL dark)
         LONG lim = dark ? Y(60) : Y(64);
         if (y0 + h > lim)
             h = lim - y0;
-        H->clip((WORD)x0, (WORD)y0, W, (WORD)(y0 + h));
+        ls_clip((WORD)x0, (WORD)y0, W, (WORD)(y0 + h));
         if (dark)
             H->fill((WORD)x0, (WORD)y0, (WORD)(W - x0), (WORD)h, C_NOWBG);
         else
             H->vgrad(0, 0, W, HT, C_TOP, C_BOT);    /* (the screen's one gradient, as drawn whole) */
         top_right_as(dark, FALSE);
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
     }
 }
 
@@ -259,7 +259,7 @@ static void footer_draw(BOOL force)
         want = 2;
     if (!force && want == ft_shown && (want != 1 || ft_shown_hash == ft_hash))
         return;
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     if (drawn == LS_ALBUMS) {
         /* the wall runs under the band: drawn again there, not cleared */
         const struct LPage *wm = H->model(LS_ALBUMS);
@@ -404,7 +404,7 @@ static void draw_home(void)
                 if (row->n > last && y + fit * (ch + g) + Y(16) <= bottom)
                     peek = last + cols;
             }
-            H->clip(0, 0, W, (WORD)bottom);
+            ls_clip(0, 0, W, (WORD)bottom);
             for (k = first; k < row->n && k < peek; k++) {
                 const struct LItem *it = row->item(k);
                 LONG cx = x0 + ((k - first) % cols) * (cw + g), cy = y + ((k - first) / cols) * (ch + g), tx;
@@ -442,7 +442,7 @@ static void draw_home(void)
                     text(tx, cy + Y(8) + FH + Y(4), it->tag ? it->tag : it->sub, LF_SMALL,
                          on ? C_ACC : C_SUB, flat(on ? C_FOCUS : C_PANEL), cx + cw - tx - X(12));
             }
-            H->clip(0, 0, W, HT);
+            ls_clip(0, 0, W, HT);
             if (row->n > last - first || first > 0) {   /* more than fit: where among them */
                 LONG nr = (row->n + cols - 1) / cols, fr = (last - first) / cols, bh = bottom - y;
                 LONG th = bh * fr / (nr > 0 ? nr : 1), ty;
@@ -617,9 +617,9 @@ static void draw_text_body_as(const struct LPage *m, BOOL full)
         LONG vh = tb - top, dy, from, tw = sbx - X(8) - x - X(18);
         text_measure(m, tw, lh);
         from = text_from(m, vh, &dy);
-        H->clip((WORD)(x + 2), (WORD)(py + Y(6)), (WORD)(sbx - X(4)), (WORD)tb);
+        ls_clip((WORD)(x + 2), (WORD)(py + Y(6)), (WORD)(sbx - X(4)), (WORD)tb);
         draw_lines(m->details, m->ndetails, from, x + X(18), top + dy, tw, tb + lh, C_BODY, C_BODY);
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
         if (tl_total > vh && vh > 0) {          /* where in it: the bar */
             LONG bh = vh, th = bh * vh / tl_total, ty;
             if (th < Y(16))
@@ -862,7 +862,7 @@ static void draw_wall_body(const struct LPage *m)
     r0 = wall_top;
     nhits = hits_base;
     hit_sel = sel;
-    H->clip((WORD)(x0 - X(10)), (WORD)(y0 - Y(6)), (WORD)(W - X(10)), (WORD)bottom);
+    ls_clip((WORD)(x0 - X(10)), (WORD)(y0 - Y(6)), (WORD)(W - X(10)), (WORD)bottom);
     H->vgrad((WORD)(x0 - X(10)), (WORD)(y0 - Y(6)), (WORD)(W - x0), (WORD)(bottom - y0 + Y(6)),
              grad(y0 - Y(6)), grad(bottom));
     spin_x = -1;
@@ -877,7 +877,7 @@ static void draw_wall_body(const struct LPage *m)
         } else {
             text(x0, y0, H->tr("Nothing here"), LF_REGULAR, C_SUB, &bg_grad, aw);
         }
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
         return;
     }
     for (i = r0 * cols; i < l->count && (i / cols) * ch - wall_px < viewh; i++) {
@@ -924,7 +924,7 @@ static void draw_wall_body(const struct LPage *m)
     }
     if (m->letter && H->letter)
         H->letter((WORD)(W - X(60)), (WORD)(y0 + (HT - Y(40) - y0) / 2), C_LETTER);
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
 }
 
 static void draw_wall(void)
@@ -1400,7 +1400,7 @@ static void draw_now(void)
     LONG bh = NOW_BH, by = HT - Y(14) - bh;
     char line[200];
     nt_y = -1;
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     H->fill(0, 0, W, HT, C_NOWBG);
     title_now();
     top_right(TRUE);
@@ -1505,7 +1505,7 @@ static void sc_changed_body(int screen, ULONG what)
     if (what == LC_PLAYING && screen == drawn) {
         /* the time went on (the clock, the Debug line): they alone */
         const struct LNow *n = H->model(LS_NOW);
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
         top_right_again(screen == LS_NOW);
         if (screen == LS_NOW && n && n->kind != LN_NONE)
             now_time(n, FALSE);
@@ -1514,7 +1514,7 @@ static void sc_changed_body(int screen, ULONG what)
     if (what == LC_WAIT) {
         if (screen == drawn && (screen == LS_PAGE || screen == LS_ALBUMS) && spin_x >= 0 &&
             (m = H->model(screen)) && m->waiting) {
-            H->clip(0, 0, W, HT);
+            ls_clip(0, 0, W, HT);
             wait_spinner(m);    /* the spinner's step: it alone */
         }
         return;
@@ -1525,14 +1525,14 @@ static void sc_changed_body(int screen, ULONG what)
         return;
     }
     if (what == LC_SELECT && screen == drawn && screen == LS_ALBUM) {
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
         album_rows();
         return;
     }
     if (what == LC_SELECT && screen == drawn && screen == LS_ARTIST) {
         const struct LArtist *a = H->model(LS_ARTIST);
         if (a) {
-            H->clip(0, 0, W, HT);
+            ls_clip(0, 0, W, HT);
             draw_strip(a);
             return;
         }
@@ -1544,7 +1544,7 @@ static void sc_changed_body(int screen, ULONG what)
     }
     if (screen == LS_PAGE && drawn == LS_PAGE && (what == LC_SELECT || what == LC_DETAILS) && body_n >= 0 &&
         (m = H->model(LS_PAGE)) && !m->text && page_split(m) == body_n) {
-        H->clip(0, 0, W, HT);
+        ls_clip(0, 0, W, HT);
         draw_page_body(m);      /* a move: the list and its details, not the whole screen */
         return;
     }
@@ -1564,13 +1564,13 @@ static void sc_tick(ULONG ms)
         pm_at = ms;
         if (n && pm_step(n)) {
             LONG bw = 3 * (pb_s / 4 > 1 ? pb_s / 4 : 2) + 4;
-            H->clip((WORD)pb_x, (WORD)pb_y, (WORD)(pb_x + bw), (WORD)(pb_y + pb_s));
+            ls_clip((WORD)pb_x, (WORD)pb_y, (WORD)(pb_x + bw), (WORD)(pb_y + pb_s));
             if (pb_dark)
                 H->fill((WORD)pb_x, (WORD)pb_y, (WORD)bw, (WORD)pb_s, C_NOWBG);
             else
                 H->vgrad(0, 0, W, HT, C_TOP, C_BOT);    /* (the screen's one gradient) */
             play_bars(pb_x + bw, pb_y, pb_s, pm_lv);
-            H->clip(0, 0, W, HT);
+            ls_clip(0, 0, W, HT);
         }
     }
     if (drawn == LS_ALBUMS && wall_px != wall_tgt) {
@@ -1579,7 +1579,7 @@ static void sc_tick(ULONG ms)
         const struct LPage *m = H->model(LS_ALBUMS);
         wall_px = glide(&wall_g, wall_px, wall_tgt, ms);
         if (m) {
-            H->clip(0, 0, W, HT);
+            ls_clip(0, 0, W, HT);
             draw_wall_body(m);
             if (ft_shown)
                 footer_paint(ft_shown);
@@ -1590,7 +1590,7 @@ static void sc_tick(ULONG ms)
     if (drawn != LS_NOW || (LONG)(ms - bars_at) < 40)
         return;
     bars_at = ms;
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     draw_bars(H->model(LS_NOW), FALSE);
 }
 
@@ -1698,7 +1698,7 @@ static void hover_redraw(int screen)
     const void *m;
     if (screen != drawn || !(m = H->model(screen)))
         return;
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     switch (screen) {
     case LS_HOME:
         sc_draw(LS_HOME);
@@ -1709,6 +1709,8 @@ static void hover_redraw(int screen)
         break;
     case LS_ALBUMS:
         draw_wall_body((const struct LPage *)m);
+        if (ft_shown)
+            footer_paint(ft_shown);     /* (the wall runs under the band: it again over it) */
         break;
     case LS_ALBUM:
         album_rows();           /* its tracks (a move redraws them so too) */
@@ -1759,9 +1761,40 @@ static int sc_pointer(int screen, WORD x, WORD y, BOOL click)
             }
         if (w == hov_what && a == hov_arg)
             return LR_UNUSED;
-        hov_what = w;
-        hov_arg = a;
-        hover_redraw(screen);
+        {
+            /* only where the glow was and where it goes is drawn again:
+             * the screen's drawing as ever, kept inside each place (a whole
+             * screen a hover was most of a second on a card's 800 x 600) */
+            LONG r[2][4], m = (X(ls_glow_w) > ls_glow_min ? X(ls_glow_w) : ls_glow_min) + 2;
+            int nr = 0, k, need = (hov_what >= 0) + (w >= 0);
+            for (k = 0; k < 2; k++) {
+                int hw = k ? w : hov_what;
+                LONG ha = k ? a : hov_arg;
+                if (hw < 0)
+                    continue;
+                for (i = nhits - 1; i >= 0; i--)
+                    if (hits[i].what == hw && hits[i].arg == ha) {
+                        r[nr][0] = hits[i].x - m;
+                        r[nr][1] = hits[i].y - m;
+                        r[nr][2] = hits[i].x + hits[i].w + m;
+                        r[nr][3] = hits[i].y + hits[i].h + m;
+                        nr++;
+                        break;
+                    }
+            }
+            hov_what = w;
+            hov_arg = a;
+            if (nr < need || !nr) {
+                hover_redraw(screen);   /* (a place not known: all of it) */
+                return LR_DONE;
+            }
+            for (k = 0; k < nr; k++) {
+                ls_limit(r[k][0], r[k][1], r[k][2], r[k][3]);
+                hover_redraw(screen);
+            }
+            ls_limit_none();
+            ls_clip(0, 0, W, HT);
+        }
         return LR_DONE;
     }
     for (i = nhits - 1; i >= 0; i--)

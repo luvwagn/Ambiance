@@ -64,6 +64,8 @@ static void out_for(struct LkOut *o, struct Screen *s, int bits)
     o->ctx = s;
     o->fill = s_fill;
     o->rows = s_rows;
+    o->copy = NULL;
+    o->grad = NULL;
     o->bits = bits;
     o->buf = scratch;
     o->bufn = W * 16;

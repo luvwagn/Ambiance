@@ -676,6 +676,59 @@ static void save(const char *name)
     fclose(f);
 }
 
+/* The pointer swept over the screen: each hover drawn again (only where
+ * it changed) must leave the screen as drawing it whole does */
+static void hover_sweep(int screen, int w, int h, const char *what)
+{
+    long n = (long)w * h, bad = 0, moves = 0;
+    int x, y;
+    unsigned long *a;
+#ifdef HORIZON
+    (void)screen, (void)w, (void)h, (void)what, (void)n, (void)bad, (void)moves, (void)x, (void)y, (void)a;
+    return;                 /* (Horizon draws its hover its own way: not yet checked so) */
+#endif
+    a = malloc((size_t)n * sizeof(*a));
+    if (!a)
+        return;
+    layout_engine.draw(screen);
+    for (y = 3; y < h; y += h / 29)
+        for (x = 3; x < w; x += w / 37) {
+            if (layout_engine.pointer(screen, (WORD)x, (WORD)y, LP_MOVE) != LR_DONE)
+                continue;
+            moves++;
+            memcpy(a, px, (size_t)n * sizeof(*a));
+            layout_engine.draw(screen);
+            if (memcmp(a, px, (size_t)n * sizeof(*a))) {
+                long i, d = 0;
+                for (i = 0; i < n; i++)
+                    d += a[i] != px[i];
+                if (getenv("SWEEP_BOX")) {
+                    long i, x0 = w, y0 = h, x1 = -1, y1 = -1;
+                    for (i = 0; i < n; i++)
+                        if (a[i] != px[i]) {
+                            if (i % w < x0) x0 = i % w;
+                            if (i % w > x1) x1 = i % w;
+                            if (i / w < y0) y0 = i / w;
+                            if (i / w > y1) y1 = i / w;
+                        }
+                    printf("  differs in %ld,%ld - %ld,%ld\n", x0, y0, x1, y1);
+                }
+                if (++bad <= 3)
+                    printf("FAIL %s %dx%d: the hover at %d,%d drawn in part differs from whole (%ld pixels)\n",
+                           what, w, h, x, y, d);
+            }
+        }
+    if (bad)
+        fails++;
+    if (moves < 3) {
+        printf("FAIL %s %dx%d: only %ld hovers in the sweep\n", what, w, h, moves);
+        fails++;
+    }
+    layout_engine.pointer(screen, 1, (WORD)(h - 2), LP_MOVE);
+    layout_engine.draw(screen);
+    free(a);
+}
+
 static void clicks(int w, int h);
 
 
@@ -740,6 +793,7 @@ static void run(int w, int h, int bits, const char *font)
     drawn_px = 0;
     layout_engine.draw(LS_HOME);
     save("home-tiles");
+    hover_sweep(LS_HOME, w, h, "Home (tiles)");
     nacts = 0;
     CHECK(layout_engine.input(LS_HOME, LA_RIGHT, 0) == LR_DONE && nacts == 1 && acts[0][1] == 5);
     nacts = 0;
@@ -800,6 +854,7 @@ static void run(int w, int h, int bits, const char *font)
             CHECK(drawn_px > 0);
             save("hover");
             layout_engine.pointer(LS_PAGE, 2, 2, FALSE);
+            hover_sweep(LS_PAGE, w, h, "a page");
         }
         if (scene == 3) {               /* the spinner's step alone */
             drawn_px = 0;
@@ -863,6 +918,7 @@ static void run(int w, int h, int bits, const char *font)
             layout_engine.draw(ms[k]);
             CHECK(drawn_px >= (long)w * h);
             save(mn[k]);
+            hover_sweep(ms[k], w, h, mn[k]);
             drawn_px = 0;
             layout_engine.changed(ms[k], LC_SELECT);
             CHECK(drawn_px > 0);
@@ -956,6 +1012,7 @@ static void run(int w, int h, int bits, const char *font)
     drawn_px = 0;
     layout_engine.draw(LS_NOW);
     CHECK(drawn_px >= (long)w * h);
+    hover_sweep(LS_NOW, w, h, "Now playing");
     {
         /* the time going on: it alone, not the screen, and as the screen
          * drawn whole has it (Now playing; a page: the top right or inset) */
