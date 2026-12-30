@@ -3769,10 +3769,13 @@ BOOL gfx_present(struct Gfx *g)
     return TRUE;
 }
 
-/* A small update that needs no flip (the header's clock, the debug
- * readout): drawn into the hidden buffer as usual between these two, then
- * copied straight into the shown one. A flip shows the mouse pointer again
- * on some RTG systems (a software pointer), a blink a second otherwise. */
+/* A small update (the header's clock, the debug readout, Now playing's
+ * meters): drawn into the hidden buffer as usual between these two, then
+ * shown with the next flip like anything else. It was copied straight
+ * into the shown buffer, no flip, a flip once having shown a hidden mouse
+ * pointer again on some RTG system; but a copy at no particular moment
+ * tore Now playing's meters, 25 times a second (Brian's A3000, ZZ9000,
+ * PrismRTG 1.5b13, where a flip leaves the hidden pointer hidden). */
 BOOL gfx_quiet_begin(void)
 {
     return dirty;
@@ -3795,13 +3798,7 @@ void gfx_quiet_end(struct Gfx *g, BOOL was, WORD x0, WORD y0, WORD x1, WORD y1)
     }
     if (!dbuf_on)
         return;
-    if (x1 >= x0 && y1 >= y0) {
-        WaitBlit();
-        BltBitMap(dsb[dback]->sb_BitMap, x0, y0, dsb[dback ^ 1]->sb_BitMap, x0, y0, x1 - x0 + 1,
-                  y1 - y0 + 1, 0xC0, 0xFF, NULL);
-        WaitBlit();
-    }
-    dirty = was;
+    dirty = was || (x1 >= x0 && y1 >= y0);   /* (flipped by gfx_present, at the vertical blank) */
 }
 
 /* Back to drawing straight onto the screen (the viewer, closing). */

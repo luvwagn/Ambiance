@@ -442,6 +442,15 @@ MSG_7AB09B7A
 MSG_47B3D356
 종료
 ; Quit
+MSG_616A6784
+자동
+; Automatic
+MSG_2D4BBD04
+항상
+; Always
+MSG_32FF2B29
+표시 안 함
+; Never
 MSG_0DC6B4AA
 끄기
 ; Off
@@ -673,6 +682,9 @@ MSG_52325DD8
 MSG_1CD58066
 슬라이드쇼 전환
 ; Slideshow transition
+MSG_157EC775
+메뉴 이름
+; Menu labels
 MSG_584F0908
 비디오를 전용 화면에서
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ MSG_207A7281
 MSG_33774386
 자동: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-자동
-; Automatic
 MSG_3FCAC913
 자동 (스택의 선택)
 ; Automatic (the stack's choice)

@@ -442,6 +442,15 @@ MSG_7AB09B7A
 MSG_47B3D356
 Έξοδος
 ; Quit
+MSG_616A6784
+Αυτόματα
+; Automatic
+MSG_2D4BBD04
+Πάντα
+; Always
+MSG_32FF2B29
+Ποτέ
+; Never
 MSG_0DC6B4AA
 Ανενεργό
 ; Off
@@ -673,6 +682,9 @@ MSG_52325DD8
 MSG_1CD58066
 Μετάβαση προβολής
 ; Slideshow transition
+MSG_157EC775
+Ετικέτες μενού
+; Menu labels
 MSG_584F0908
 Βίντεο σε δική τους οθόνη
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ MSG_207A7281
 MSG_33774386
 Αυτόματα: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Αυτόματα
-; Automatic
 MSG_3FCAC913
 Αυτόματα (του stack)
 ; Automatic (the stack's choice)

@@ -6198,8 +6198,20 @@ void st_info(struct StInfo *i)
     }
     i->peak_l = st.peak_l;
     i->peak_r = st.peak_r;
-    st.peak_l = st.peak_l * 3 / 4;
-    st.peak_r = st.peak_r * 3 / 4;
+    {
+        /* the peak falls by the time gone, not by how often it is read (a
+         * tick reads it two or three times: the meters fell unevenly) */
+        static ULONG pk_t;
+        ULONG now = time_ms(), k = pk_t ? (now - pk_t) / 40 : 1;
+        if (k > 8)
+            k = 8;
+        if (k)
+            pk_t = pk_t && now - pk_t < 400 ? pk_t + k * 40 : now;
+        for (; k; k--) {
+            st.peak_l = st.peak_l * 3 / 4;
+            st.peak_r = st.peak_r * 3 / 4;
+        }
+    }
 }
 
 /* How busy the playback process was since the last call, in percent of the

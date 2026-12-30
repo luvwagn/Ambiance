@@ -442,6 +442,15 @@ Ikonifiera
 MSG_47B3D356
 Avsluta
 ; Quit
+MSG_616A6784
+Automatiskt
+; Automatic
+MSG_2D4BBD04
+Alltid
+; Always
+MSG_32FF2B29
+Aldrig
+; Never
 MSG_0DC6B4AA
 Av
 ; Off
@@ -673,6 +682,9 @@ Hoppande rullning (per bokstav)
 MSG_1CD58066
 Bildspelsövergång
 ; Slideshow transition
+MSG_157EC775
+Menyetiketter
+; Menu labels
 MSG_584F0908
 Videor på egen skärm
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ Inte inloggad
 MSG_33774386
 Automatiskt: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Automatiskt
-; Automatic
 MSG_3FCAC913
 Automatiskt (stackens val)
 ; Automatic (the stack's choice)

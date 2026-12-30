@@ -442,6 +442,15 @@ Iconificar
 MSG_47B3D356
 Sair
 ; Quit
+MSG_616A6784
+Automático
+; Automatic
+MSG_2D4BBD04
+Sempre
+; Always
+MSG_32FF2B29
+Nunca
+; Never
 MSG_0DC6B4AA
 Desligado
 ; Off
@@ -673,6 +682,9 @@ Deslocamento aos saltos (por letra)
 MSG_1CD58066
 Transição de diapositivos
 ; Slideshow transition
+MSG_157EC775
+Etiquetas do menu
+; Menu labels
 MSG_584F0908
 Vídeos num ecrã próprio
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ Sessão não iniciada
 MSG_33774386
 Automático: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Automático
-; Automatic
 MSG_3FCAC913
 Automático (escolha da pilha)
 ; Automatic (the stack's choice)

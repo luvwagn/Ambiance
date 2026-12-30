@@ -442,6 +442,15 @@ Iconiseren
 MSG_47B3D356
 Stoppen
 ; Quit
+MSG_616A6784
+Automatisch
+; Automatic
+MSG_2D4BBD04
+Altijd
+; Always
+MSG_32FF2B29
+Nooit
+; Never
 MSG_0DC6B4AA
 Uit
 ; Off
@@ -673,6 +682,9 @@ Springend scrollen (per letter)
 MSG_1CD58066
 Diavoorstelling-overgang
 ; Slideshow transition
+MSG_157EC775
+Menulabels
+; Menu labels
 MSG_584F0908
 Video's op een eigen scherm
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ Niet aangemeld
 MSG_33774386
 Automatisch: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Automatisch
-; Automatic
 MSG_3FCAC913
 Automatisch (keuze van de stack)
 ; Automatic (the stack's choice)

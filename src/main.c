@@ -108,7 +108,7 @@ BOOL debug_on;               /* Settings > Debug: header CPU/memory readout and 
 
 /* IT_ACTION codes (struct Item.action) */
 enum { ACT_SCREENMODES = 1, ACT_SYSINFO, ACT_CREDITS, ACT_DEBUG, ACT_STYLES,
-       ACT_STYLE_PIXEL, ACT_STYLE_SMOOTH, ACT_LFONT0, ACT_LFONT_END = ACT_LFONT0 + LFONT_COUNT - 1, ACT_RFONT0, ACT_RFONT_END = ACT_RFONT0 + LFONT_COUNT - 1, ACT_JUMP, ACT_DBUF, ACT_VISUAL, ACT_ANIMSCR, ACT_ZZVIDEO, ACT_VOVERLAY, ACT_TRANS, ACT_NOWPLAYING, ACT_HTTPS, ACT_PLEXHELP, ACT_PLEXCONV, ACT_PLEXON, ACT_PLEXSET, ACT_SOUNDSET, ACT_SND_PAULA, ACT_SND_P14, ACT_SND_AHI, ACT_SND_MPEGA, ACT_SND_OWNMPEGA, ACT_SND_MHI, ACT_SND_MHI0, ACT_SND_MHI_END = ACT_SND_MHI0 + 5, ACT_SND_MQ0, ACT_SND_MQ_END = ACT_SND_MQ0 + 2, ACT_SND_FILTER, ACT_FULLVIS,
+       ACT_STYLE_PIXEL, ACT_STYLE_SMOOTH, ACT_LFONT0, ACT_LFONT_END = ACT_LFONT0 + LFONT_COUNT - 1, ACT_RFONT0, ACT_RFONT_END = ACT_RFONT0 + LFONT_COUNT - 1, ACT_JUMP, ACT_DBUF, ACT_VISUAL, ACT_ANIMSCR, ACT_ZZVIDEO, ACT_VOVERLAY, ACT_TRANS, ACT_NOWPLAYING, ACT_HTTPS, ACT_PLEXHELP, ACT_PLEXCONV, ACT_PLEXON, ACT_PLEXSET, ACT_SOUNDSET, ACT_SND_PAULA, ACT_SND_P14, ACT_SND_AHI, ACT_SND_MPEGA, ACT_SND_OWNMPEGA, ACT_SND_MHI, ACT_SND_MHI0, ACT_SND_MHI_END = ACT_SND_MHI0 + 5, ACT_SND_MQ0, ACT_SND_MQ_END = ACT_SND_MQ0 + 2, ACT_SND_FILTER, ACT_FULLVIS, ACT_MLABELS,
        ACT_GENSET, ACT_NETSET, ACT_SCREENSET, ACT_VIDEOSET, ACT_NICSET,
        ACT_RADIOSET, ACT_RKBPSSET, ACT_RSRVSET, ACT_BUFSET, ACT_RKBPS0, ACT_RKBPS_END = ACT_RKBPS0 + 5,
        ACT_BUF0, ACT_BUF_END = ACT_BUF0 + 2, ACT_RSRVAUTO, ACT_RSRVFAST, ACT_RSRV0,
@@ -1674,6 +1674,15 @@ static void save_screen_mode(void)
 #define VDEC_VAR "Ambiance/VideoDecoder"   /* "CPU": MPEG by the CPU on a ZZ9000 too (video.c) */
 #define VOVL_VAR "Ambiance/VideoOverlay"   /* "off": the CPU's pictures drawn, not on the overlay */
 #define TRANS_VAR "Ambiance/Transition"    /* a slideshow's: off fade crossfade tiles wipe */
+#define MLABELS_VAR "Ambiance/MenuLabels"  /* the classic menu's labels: auto always never */
+/* Settings > Display > Menu labels (the classic view): Automatic, the
+ * column narrowing to its icons inside a section and widening again for
+ * the focus or the pointer (which, moving across it, opened and closed
+ * it); Always, its icons and labels; Never, its icons alone */
+enum { ML_AUTO, ML_ALWAYS, ML_NEVER, ML_COUNT };
+static int menu_labels = ML_AUTO;
+static const char *const mlabel_keys[ML_COUNT] = { "auto", "always", "never" };
+static const char *const mlabel_names[ML_COUNT] = { N_("Automatic"), N_("Always"), N_("Never") };
 static const char *const trans_keys[VT_COUNT] = { "off", "fade", "crossfade", "tiles", "wipe" };
 static const char *const trans_names[VT_COUNT] = { N_("Off"), N_("Fade"), N_("Cross-fade"),
                                                    N_("Tiles"), N_("Wipe") };
@@ -2288,26 +2297,27 @@ static void load_jump(void)
             if (!strcmp(buf, trans_keys[i]))
                 view_transition = i;
     }
+    if (GetVar((CONST_STRPTR)MLABELS_VAR, (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+        int i;
+        for (i = 0; i < ML_COUNT; i++)
+            if (!strcmp(buf, mlabel_keys[i]))
+                menu_labels = i;
+    }
 }
 
-/* Settings > Double buffering (RTG screens): on, by the setting; without
- * one, the old way (PROGDIR:Ambiance.dbuf there). */
+/* Settings > Double buffering (RTG screens): by the setting; without one,
+ * on. Drawn straight onto the screen shown, a list scrolled tore: the
+ * picture changed while the card was sending it to the monitor (Brian's
+ * A3000, ZZ9000, 30 Dec 2026). Swapped at the card's vertical blank
+ * instead, nothing is seen half drawn. (A card that cannot give a second
+ * buffer: drawn straight on, as before - gfx_dbuf_start.) */
 static void load_dbuf(void)
 {
     char buf[8];
-    if (GetVar((CONST_STRPTR)DBUF_VAR, (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+    if (GetVar((CONST_STRPTR)DBUF_VAR, (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0)
         gfx_dbuf_wanted = buf[0] == '1';
-    } else {
-        struct Process *me = (struct Process *)FindTask(NULL);
-        APTR oldwin = me->pr_WindowPtr;
-        BPTR l;
-        me->pr_WindowPtr = (APTR)-1;
-        l = Lock((CONST_STRPTR)"PROGDIR:Ambiance.dbuf", SHARED_LOCK);
-        me->pr_WindowPtr = oldwin;
-        if (l)
-            UnLock(l);
-        gfx_dbuf_wanted = l != 0;
-    }
+    else
+        gfx_dbuf_wanted = TRUE;
 }
 
 static void load_https(void)
@@ -2586,6 +2596,10 @@ static void build_screen_settings(struct Page *p)
     /* a slideshow's way from one picture to the next */
     action_item(p, _("Slideshow transition"), _(trans_names[view_transition]), ACT_TRANS,
                 MARK_CYCLE);
+    /* the classic menu's labels (a layout draws its own menu: greyed) */
+    if ((it = action_item(p, _("Menu labels"), _(mlabel_names[menu_labels]), ACT_MLABELS, MARK_CYCLE)) &&
+        lv_on())
+        it->flags |= ITEM_DISABLED;
 }
 
 /* Settings > Video: where IFF ANIMs play, who decodes MPEG video, and
@@ -7103,6 +7117,8 @@ BOOL menu_layout(void)
     if (hover_menu >= 0 || hover_strip)
         menu_pinned = TRUE;
     narrow = focus != FOCUS_MENU && !menu_pinned && depth > 0;
+    if (menu_labels != ML_AUTO)
+        narrow = menu_labels == ML_NEVER;   /* (Settings > Display > Menu labels: as chosen) */
     if (!g.win || narrow == gfx_menu_is_narrow())
         return FALSE;
     ui->menu_slide(g.menu_w, gfx_menu_width(&g, narrow));
@@ -12704,6 +12720,11 @@ static void act_action(struct Item *it)
         view_transition = (view_transition + 1) % VT_COUNT;
         save_setting(TRANS_VAR, trans_keys[view_transition]);
         plex_settings_again(FALSE);
+    } else if (it->action == ACT_MLABELS) {
+        menu_labels = (menu_labels + 1) % ML_COUNT;
+        save_setting(MLABELS_VAR, mlabel_keys[menu_labels]);
+        plex_settings_again(FALSE);
+        menu_layout();                  /* (the column as it now should be: all drawn again) */
     } else if (it->action == ACT_ANIMSCR) {
         anim_classic = !anim_classic;
         save_setting(ANIMSCR_VAR, anim_classic ? "own" : "");
@@ -14745,6 +14766,8 @@ static int app_main(void)
                                             : "back where the last run left off (in the menu)");
         nav_sum_seen = nav_sum_written = nav_sum();
     }
+    if (menu_labels != ML_AUTO && g.win)
+        gfx_menu_narrow(&g, menu_labels == ML_NEVER);   /* (Menu labels: as chosen, from the start) */
     draw_all();
     if (lv_on()) {
         lv_frame();                 /* the layout's first frame, now */

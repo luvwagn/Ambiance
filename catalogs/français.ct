@@ -442,6 +442,15 @@ Iconifier
 MSG_47B3D356
 Quitter
 ; Quit
+MSG_616A6784
+Automatique
+; Automatic
+MSG_2D4BBD04
+Toujours
+; Always
+MSG_32FF2B29
+Jamais
+; Never
 MSG_0DC6B4AA
 Désactivé
 ; Off
@@ -673,6 +682,9 @@ Défilement par lettre
 MSG_1CD58066
 Transition du diaporama
 ; Slideshow transition
+MSG_157EC775
+Libellés du menu
+; Menu labels
 MSG_584F0908
 Vidéos sur leur propre écran
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ Non connecté
 MSG_33774386
 Automatique : %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Automatique
-; Automatic
 MSG_3FCAC913
 Automatique (au choix de la pile)
 ; Automatic (the stack's choice)
