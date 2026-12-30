@@ -717,6 +717,7 @@ struct MpStatus {
     WORD order, row, songlen, pattern, speed, bpm;
     ULONG elapsed_ms, total_ms;
     UBYTE level[4];             /* the channel meters, 0-64 */
+    UWORD level_fine[4];        /* ...the same in 1/256ths (0-16384): drawn to a pixel's part */
     UBYTE sample[4];            /* the sample each channel last started (1-31) */
     WORD sub, subs;             /* subsong (1..) of how many */
     BOOL running, paused;

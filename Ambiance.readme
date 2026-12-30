@@ -330,8 +330,8 @@ Settings
                16 or 32-bit), Double buffering (RTG; on unless
                switched off), Colours (Midnight's navy, Graphite,
                WB1.3's blue, Emerald or Amethyst), Menu labels (the
-               menu's icons with their labels: Automatic, Always or
-               Never), Visualisation
+               menu's icons alone, the default; with their labels; or
+               Automatic), Visualisation
                (Now Playing's level meters, HippoPlayer's spectrum
                analyser, or Flow on graphics cards; under MHI the
                meters), Full screen visual (F on Now Playing: Flow, or

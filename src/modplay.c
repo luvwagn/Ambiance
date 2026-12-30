@@ -1697,6 +1697,7 @@ static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL 
                 mp.level[i] = h;
         }
         s->level[i] = (UBYTE)(mp.level[i] >> 8);
+        s->level_fine[i] = (UWORD)(mp.level[i] > 16384 ? 16384 : mp.level[i]);
     }
 }
 

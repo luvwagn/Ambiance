@@ -1675,12 +1675,13 @@ static void save_screen_mode(void)
 #define VOVL_VAR "Ambiance/VideoOverlay"   /* "off": the CPU's pictures drawn, not on the overlay */
 #define TRANS_VAR "Ambiance/Transition"    /* a slideshow's: off fade crossfade tiles wipe */
 #define MLABELS_VAR "Ambiance/MenuLabels"  /* the classic menu's labels: auto always never */
-/* Settings > Display > Menu labels (the classic view): Automatic, the
- * column narrowing to its icons inside a section and widening again for
- * the focus or the pointer (which, moving across it, opened and closed
- * it); Always, its icons and labels; Never, its icons alone */
+/* Settings > Display > Menu labels (the classic view): Never (the
+ * default), its icons alone; Always, its icons and labels; Automatic,
+ * the column narrowing to its icons inside a section and widening again
+ * for the focus or the pointer (which, moving across it, opened and
+ * closed it: Brian found it got in the way) */
 enum { ML_AUTO, ML_ALWAYS, ML_NEVER, ML_COUNT };
-static int menu_labels = ML_AUTO;
+static int menu_labels = ML_NEVER;
 static const char *const mlabel_keys[ML_COUNT] = { "auto", "always", "never" };
 static const char *const mlabel_names[ML_COUNT] = { N_("Automatic"), N_("Always"), N_("Never") };
 static const char *const trans_keys[VT_COUNT] = { "off", "fade", "crossfade", "tiles", "wipe" };
