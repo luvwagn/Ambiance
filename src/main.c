@@ -16513,8 +16513,11 @@ static const void *lv_model(int screen)
             if (!st.paused && cur() && cur()->type == PT_PLAYER && vis_spectrum(lev, 32)) {
                 now.nlevels = 32;
             } else {
+                /* the meters' own levels (gfx_eq_lev is the classic
+                 * header's marker's: not kept up while a layout draws, and
+                 * the layout's bars stood still) */
                 for (i = 0; i < 4; i++)
-                    lev[i] = (UBYTE)(gfx_eq_lev[i] > 11 ? 255 : gfx_eq_lev[i] * 23);
+                    lev[i] = (UBYTE)(st.level[i] >= 64 ? 255 : st.level[i] * 4);
                 now.nlevels = 4;
             }
             now.levels = lev;

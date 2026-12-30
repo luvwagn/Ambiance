@@ -38,10 +38,7 @@ static struct {
     int n;                      /* meters drawn (4, 2, 1) */
     UBYTE last[4];              /* the levels last drawn (0-64), for the marker */
     ULONG last_t;
-    LONG lit16[4], trail16[4];  /* (shaded) the bar's end and its trail's, 1/16 pixels */
-    LONG peak16[4];             /* (shaded) the peak marker's place */
-    ULONG peak_at[4];           /* ...when it was put there */
-    ULONG trail_t;              /* (shaded) when the trails last fell */
+    LONG lit16[4];              /* (shaded) the bar's end, 1/16 pixels */
 } mt;
 static int drawn = -1;          /* the one drawn last */
 
@@ -176,75 +173,32 @@ static BOOL load_check(const struct VisCtx *c, BOOL full)
 
 /* The meters on a graphics card's true-colour screen: drawn to a
  * sixteenth of a pixel, the end pixel a colour between the bar's and the
- * track's, and where the level fell a trail behind it fading into the
- * track and falling more slowly (its style's trail_ms for the whole meter): a drop
- * reads as a fade, not a jump (Brian, on his A3000: "any jumps to lower
- * levels on the grey background bar are going to be visible"). Colours
- * made, not pens (pens for them, shared with the smooth style's shades,
- * were taken back for other colours: the trail came out blue). A bar
- * drawn whole each time it changes: a few fills. */
-#define TRAIL_STEPS 6           /* the trail's shades, brightest at the bar */
-#define SOFT_STEPS  8           /* a soft end's bands, the bar's colour to the track's */
-static void meter_shaded(struct Gfx *g, WORD bx, WORD by, WORD bw, WORD bh, UBYTE fgpen, LONG lit16, LONG tr16,
-                         LONG pk16, BOOL soft)
+ * track's (colours made, not pens), so a bar moving slowly glides rather
+ * than steps a pixel at a time. A bar drawn whole when it changes: three
+ * fills. */
+static void meter_shaded(struct Gfx *g, WORD bx, WORD by, WORD bw, WORD bh, UBYTE fgpen, LONG lit16)
 {
     ULONG fg = gfx_ui_rgb(fgpen), tk = gfx_ui_rgb(PEN_RULE);
-    WORD lit = (WORD)(lit16 >> 4), x = bx, k, ew = soft ? (bw / 16 > 8 ? bw / 16 : 8) : 0;
+    WORD lit = (WORD)(lit16 >> 4), x;
     LONG frac = lit16 & 15;
-    /* the bar in its colour, to where its end begins */
-    WORD a = (WORD)(lit - ew / 2);
-    if (a > 0)
-        gfx_fill_rgb(g, bx, by, bx + (a < bw ? a : bw) - 1, by + bh - 1, fg);
-    x = bx + (a > 0 ? a : 0);
-    if (soft) {
-        /* the end: SOFT_STEPS bands from the bar's colour to the track's,
-         * centred on the level, so it moves as a soft edge, not a line */
-        for (k = 0; k < SOFT_STEPS; k++) {
-            WORD e = (WORD)(bx + a + (LONG)ew * (k + 1) / SOFT_STEPS);
-            if (e > bx + bw)
-                e = bx + bw;
-            if (e > x) {
-                gfx_fill_rgb(g, x, by, e - 1, by + bh - 1,
-                             gfx_mix_rgb(fg, tk, 2 * k + 1, 2 * SOFT_STEPS));
-                x = e;
-            }
-        }
-    } else if (frac && lit < bw) {      /* the end pixel: as much of the bar as is lit */
+    if (lit > bw)
+        lit = bw;
+    if (lit > 0)
+        gfx_fill_rgb(g, bx, by, bx + lit - 1, by + bh - 1, fg);
+    x = bx + lit;
+    if (frac && lit < bw) {             /* the end pixel: as much of the bar as is lit */
         gfx_fill_rgb(g, x, by, x, by + bh - 1, gfx_mix_rgb(tk, fg, frac, 16));
         x++;
     }
-    if (tr16 > ((LONG)(x - bx) << 4)) { /* the trail: from much of the bar's colour to the track's */
-        WORD t0 = x, x0 = x, t1 = (WORD)(bx + ((tr16 + 15) >> 4));
-        if (t1 > bx + bw)
-            t1 = bx + bw;
-        for (k = 0; k < TRAIL_STEPS && t0 < t1; k++) {
-            WORD e = (WORD)(x0 + (LONG)(t1 - x0) * (k + 1) / TRAIL_STEPS);
-            if (e > t0) {
-                gfx_fill_rgb(g, t0, by, e - 1, by + bh - 1,
-                             gfx_mix_rgb(tk, fg, (LONG)(TRAIL_STEPS - k) * 6, TRAIL_STEPS * 10));
-                t0 = e;
-            }
-        }
-        x = t0;
-    }
     if (x < bx + bw)
         gfx_fill(g, x, by, bx + bw - 1, by + bh - 1, PEN_RULE);
-    if (pk16 > 0) {                     /* the peak: a mark two pixels wide, the bar's colour lighter */
-        WORD px = (WORD)(bx + (pk16 >> 4));
-        if (px > bx + bw - 2)
-            px = bx + bw - 2;
-        if (px >= bx + lit)
-            gfx_fill_rgb(g, px, by, px + 1, by + bh - 1, gfx_mix_rgb(fg, 0xFFFFFFUL, 1, 2));
-    }
 }
 
 static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL full)
 {
     struct Gfx *g = c->g;
     int i, n = mp_meter_count();
-    BOOL shaded = gfx_fill_rgb(g, 0, 0, -1, -1, 0);    /* (a card's true-colour screen) */
-    LONG fall16, pfall16;
-    const struct MeterStyle *ms = mp_meter_style();
+    BOOL shaded = gfx_rgb_ok(g);            /* (a card's true-colour screen: colours made) */
     memcpy(mt.last, st->level, 4);
     mt.last_t = time_ms();
     WORD bx = c->x + c->label_w + VU(c, 4), bw = c->x + c->w - bx, bh = c->row_h - VU(c, 4);
@@ -258,15 +212,6 @@ static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL 
     }
     if (n > c->rows)
         n = c->rows;                        /* laid out for fewer: the page lays it out again */
-    {
-        /* the trails fall by the time gone (a whole meter in the style's trail_ms) */
-        ULONG now = time_ms(), dt = mt.trail_t ? now - mt.trail_t : 0;
-        if (dt > 1000)
-            dt = 1000;
-        mt.trail_t = now;
-        fall16 = ms->trail_ms ? (LONG)bw * 16 * (LONG)dt / ms->trail_ms : 0;
-        pfall16 = (LONG)bw * 16 * (LONG)dt / 1500;
-    }
     for (i = 0; i < n; i++) {
         WORD y = c->y + i * (c->row_h + c->gap), by = y + (c->row_h - bh) / 2;
         WORD lit = (WORD)((LONG)bw * st->level[i] / 64);
@@ -293,26 +238,10 @@ static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL 
             mt.sample[i] = st->sample[i];
         }
         if (shaded) {
-            LONG l16 = (LONG)bw * 16 * st->level_fine[i] / 16384, t16 = mt.trail16[i] - fall16,
-                 p16 = mt.peak16[i];
-            if (!ms->trail || t16 < l16)
-                t16 = l16;
-            if (ms->peak) {             /* held a second, then falling as the trail does */
-                if (l16 >= p16) {
-                    p16 = l16;
-                    mt.peak_at[i] = time_ms();
-                } else if (time_ms() - mt.peak_at[i] > 1000) {
-                    p16 -= pfall16;
-                    if (p16 < l16)
-                        p16 = l16;
-                }
-            } else
-                p16 = 0;
-            if (full || l16 != mt.lit16[i] || t16 != mt.trail16[i] || p16 != mt.peak16[i])
-                meter_shaded(g, bx, by, bw, bh, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL, l16, t16, p16, ms->soft);
+            LONG l16 = (LONG)bw * 16 * st->level_fine[i] / 16384;
+            if (full || l16 != mt.lit16[i])
+                meter_shaded(g, bx, by, bw, bh, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL, l16);
             mt.lit16[i] = l16;
-            mt.trail16[i] = t16;
-            mt.peak16[i] = p16;
             mt.level[i] = -1;               /* (the plain bar's: drawn whole if it comes back) */
         } else if (full) {
             if (lit > 0)

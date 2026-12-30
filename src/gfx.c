@@ -2512,9 +2512,14 @@ ULONG gfx_mix_rgb(ULONG a, ULONG b, LONG num, LONG den)
 /* A block in any colour (0xRRGGBB), on a card's true-colour screen (no
  * pen asked for: FillPixelArray); FALSE where there is none (a pen's
  * screen), nothing drawn */
+BOOL gfx_rgb_ok(const struct Gfx *g)
+{
+    return !gfx_off && g->truecolor && CyberGfxBase && g->rp;
+}
+
 BOOL gfx_fill_rgb(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, ULONG rgb)
 {
-    if (gfx_off || !g->truecolor || !CyberGfxBase || !g->rp)
+    if (!gfx_rgb_ok(g))
         return FALSE;
     dirty = TRUE;
     if (x1 >= x0 && y1 >= y0)

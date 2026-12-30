@@ -713,17 +713,6 @@ void mods_label(const char *name, char *out, LONG max);
 
 /* Playing them (modplay.c, ptcore.c): ProTracker modules on Paula, timed
  * by a CIA timer interrupt. Errors come back as text for the user. */
-struct MeterStyle {
-    char name[8];
-    UWORD rise_ms, fall_ms;     /* a sound's meter: its low-pass, rising and falling */
-    UBYTE trail;                /* the level meters: a fading trail where it fell */
-    UWORD trail_ms;             /* ...falling a whole meter in this */
-    UBYTE peak;                 /* ...a peak marker, held a second, then falling */
-    UWORD sample_ms;            /* a sound's meter: nonzero, the loudest of each window this
-                                 * long, glided to over the next (no low-pass) */
-    UBYTE soft;                 /* the level meters: the bar's end a gradient into the track */
-};
-const struct MeterStyle *mp_meter_style(void);
 struct MpStatus {
     WORD order, row, songlen, pattern, speed, bpm;
     ULONG elapsed_ms, total_ms;
@@ -1136,6 +1125,7 @@ extern const UWORD marks16[][11];   /* list row markers (MARK_ARROW..) */
 extern ULONG ui_palette32[];
 ULONG gfx_ui_rgb(UBYTE pen);                          /* a UI colour's 0xRRGGBB */
 ULONG gfx_mix_rgb(ULONG a, ULONG b, LONG num, LONG den);  /* num/den of the way from a to b */
+BOOL gfx_rgb_ok(const struct Gfx *g);                 /* gfx_fill_rgb can draw here */
 BOOL gfx_fill_rgb(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, ULONG rgb);  /* a card's screen: any colour */        /* the colours in use (a scheme's: ui_scheme_apply) */
 enum { UI_MIDNIGHT, UI_GRAPHITE, UI_WB13, UI_EMERALD, UI_AMETHYST, UI_SCHEMES };
 extern const char *const ui_scheme_names[UI_SCHEMES];   /* (N_: translated where shown) */

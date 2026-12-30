@@ -1663,56 +1663,13 @@ const char *mp_path(void) { return mp.path; }
  * three steps one tick and one the next):
  * - a module's: a note's start lifts its meter at once, falling 13/16
  *   each 40 ms between: lively, a note at a time;
- * - a sound's (a stream, a file, a mixed module): its peaks come a few
- *   steps apart (a buffer of the sound at a time), so a meter following
- *   them rose and fell a fifth ten times a second, its bars flickering
- *   (Brian's A3000, a stream: filmed). As a VU meter, it follows them
- *   through a low-pass of its own, quick to rise (METER_RISE_MS) and slow
- *   to fall (METER_FALL_MS). By the time itself, not in whole 40 ms
- *   steps: asked at 39 ms it stood still, at 41 it moved a whole step,
- *   and the bars moved in fits (filmed again). */
-#define METER_RISE_MS 60
-#define METER_FALL_MS 350
+ * - a sound's (a stream, a file, a mixed module): its level as heard
+ *   (stream.c: each 256 samples' average loudness) through a low-pass of
+ *   its own, as a VU meter: up in some METER_RISE_MS, down in
+ *   METER_FALL_MS. By the time itself, not in whole steps. */
+#define METER_RISE_MS 40
+#define METER_FALL_MS 250
 static ULONG meter_t;                   /* time_ms the meters last moved */
-static struct { ULONG max[4], from[4], to[4], t0[4]; } mg;   /* (a style's windows: sample_ms) */
-
-/* The meters' style (Ambiance/MeterStyle, looked at once a second, so it
- * can be tried while they move): how a sound's meter rises and falls, and
- * what the level meters draw beside the bar (vis.c) */
-static struct MeterStyle mstyle = { "level", 40, 250, 0, 0, 0, 0, 0 };
-static ULONG mstyle_t;
-const struct MeterStyle *mp_meter_style(void)
-{
-    static const struct MeterStyle styles[] = {
-        /* name     rise  fall  trail trail_ms peak sample soft */
-        { "level",    40,  250,  0,      0,    0,    0,   0 },
-        { "level2",   60,  400,  0,      0,    1,    0,   0 },
-        { "glide",     0,    0,  1,   2500,    0,   70,   1 },
-        { "glide2",    0,    0,  0,      0,    1,   90,   1 },
-        { "glide3",    0,    0,  0,      0,    0,   50,   1 },
-        { "snap2",     0,    0,  0,      0,    1,   90,   0 },
-        { "snap3",     0,    0,  0,      0,    0,   50,   0 },
-        { "snap",      0,    0,  0,      0,    0,   70,   0 },
-        { "calm",    120,  600,  1,   1500,    0,    0,   0 },
-        { "vu",      300,  300,  0,      0,    0,    0,   0 },
-        { "peak",     80,  450,  0,      0,    1,    0,   0 },
-        { "lively",   60,  350,  1,   1100,    0,    0,   0 },
-        { "smooth",  200,  900,  1,   2000,    1,    0,   0 },
-        { "anim",      0,    0,  0,      0,    0,  120,   0 },
-        { "anim2",     0,    0,  0,      0,    1,  200,   0 },
-    };
-    ULONG now = time_ms();
-    if (!mstyle_t || now - mstyle_t > 1000) {
-        char b[16];
-        int i;
-        mstyle_t = now;
-        if (GetVar((CONST_STRPTR)"Ambiance/MeterStyle", (STRPTR)b, sizeof(b), GVF_GLOBAL_ONLY) > 0)
-            for (i = 0; i < (int)(sizeof(styles) / sizeof(styles[0])); i++)
-                if (!strcmp(b, styles[i].name))
-                    mstyle = styles[i];
-    }
-    return &mstyle;
-}
 static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL sound)
 {
     int i;
@@ -1727,30 +1684,9 @@ static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL 
         if (h > 64)
             h = 64;
         h = h * mp_volume() / 64 * 256;
-        if (sound && mp_meter_style()->sample_ms) {
-            /* the loudest of each window, glided to over the next (an
-             * ease in and out): a few smooth moves a second, not a nudge
-             * for each peak (Brian's idea) */
-            const struct MeterStyle *ms = mp_meter_style();
-            ULONG t = now - mg.t0[i], f;
-            if (h > mg.max[i])
-                mg.max[i] = h;
-            if (t >= ms->sample_ms) {
-                mg.from[i] = mp.level[i];
-                mg.to[i] = mg.max[i];
-                mg.max[i] = h;
-                mg.t0[i] = now;
-                t = 0;
-            }
-            f = t * 1024 / ms->sample_ms;                      /* 0..1024 */
-            f = f * f * (3 * 1024 - 2 * f) / (1024 * 1024);    /* smoothstep */
-            mp.level[i] = mg.to[i] >= mg.from[i] ? mg.from[i] + (mg.to[i] - mg.from[i]) * f / 1024
-                                                 : mg.from[i] - (mg.from[i] - mg.to[i]) * f / 1024;
-        } else if (sound) {
-            /* a step of dt / (tau + dt) of the way: some 40% of it in
-             * 40 ms rising, a tenth falling */
-            const struct MeterStyle *ms = mp_meter_style();
-            ULONG tau = h > mp.level[i] ? ms->rise_ms : ms->fall_ms;
+        if (sound) {
+            /* dt / (tau + dt) of the way */
+            ULONG tau = h > mp.level[i] ? METER_RISE_MS : METER_FALL_MS;
             if (h > mp.level[i])
                 mp.level[i] += (h - mp.level[i]) * dt / (tau + dt);
             else
