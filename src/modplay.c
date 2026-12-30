@@ -1679,19 +1679,22 @@ static struct { ULONG max[4], from[4], to[4], t0[4]; } mg;   /* (a style's windo
 /* The meters' style (Ambiance/MeterStyle, looked at once a second, so it
  * can be tried while they move): how a sound's meter rises and falls, and
  * what the level meters draw beside the bar (vis.c) */
-static struct MeterStyle mstyle = { "calm", 120, 600, 1, 1500, 0, 0 };
+static struct MeterStyle mstyle = { "glide", 0, 0, 1, 2500, 0, 70, 1 };
 static ULONG mstyle_t;
 const struct MeterStyle *mp_meter_style(void)
 {
     static const struct MeterStyle styles[] = {
-        /* name     rise  fall  trail trail_ms peak sample */
-        { "calm",    120,  600,  1,   1500,    0,    0 },
-        { "vu",      300,  300,  0,      0,    0,    0 },
-        { "peak",     80,  450,  0,      0,    1,    0 },
-        { "lively",   60,  350,  1,   1100,    0,    0 },
-        { "smooth",  200,  900,  1,   2000,    1,    0 },
-        { "anim",      0,    0,  0,      0,    0,  120 },
-        { "anim2",     0,    0,  0,      0,    1,  200 },
+        /* name     rise  fall  trail trail_ms peak sample soft */
+        { "glide",     0,    0,  1,   2500,    0,   70,   1 },
+        { "glide2",    0,    0,  0,      0,    1,   90,   1 },
+        { "glide3",    0,    0,  0,      0,    0,   50,   1 },
+        { "calm",    120,  600,  1,   1500,    0,    0,   0 },
+        { "vu",      300,  300,  0,      0,    0,    0,   0 },
+        { "peak",     80,  450,  0,      0,    1,    0,   0 },
+        { "lively",   60,  350,  1,   1100,    0,    0,   0 },
+        { "smooth",  200,  900,  1,   2000,    1,    0,   0 },
+        { "anim",      0,    0,  0,      0,    0,  120,   0 },
+        { "anim2",     0,    0,  0,      0,    1,  200,   0 },
     };
     ULONG now = time_ms();
     if (!mstyle_t || now - mstyle_t > 1000) {

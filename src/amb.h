@@ -721,6 +721,7 @@ struct MeterStyle {
     UBYTE peak;                 /* ...a peak marker, held a second, then falling */
     UWORD sample_ms;            /* a sound's meter: nonzero, the loudest of each window this
                                  * long, glided to over the next (no low-pass) */
+    UBYTE soft;                 /* the level meters: the bar's end a gradient into the track */
 };
 const struct MeterStyle *mp_meter_style(void);
 struct MpStatus {

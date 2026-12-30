@@ -184,28 +184,44 @@ static BOOL load_check(const struct VisCtx *c, BOOL full)
  * were taken back for other colours: the trail came out blue). A bar
  * drawn whole each time it changes: a few fills. */
 #define TRAIL_STEPS 6           /* the trail's shades, brightest at the bar */
+#define SOFT_STEPS  8           /* a soft end's bands, the bar's colour to the track's */
 static void meter_shaded(struct Gfx *g, WORD bx, WORD by, WORD bw, WORD bh, UBYTE fgpen, LONG lit16, LONG tr16,
-                         LONG pk16)
+                         LONG pk16, BOOL soft)
 {
     ULONG fg = gfx_ui_rgb(fgpen), tk = gfx_ui_rgb(PEN_RULE);
-    WORD lit = (WORD)(lit16 >> 4), x, k;
+    WORD lit = (WORD)(lit16 >> 4), x = bx, k, ew = soft ? (bw / 16 > 8 ? bw / 16 : 8) : 0;
     LONG frac = lit16 & 15;
-    if (lit > 0)
-        gfx_fill_rgb(g, bx, by, bx + lit - 1, by + bh - 1, fg);
-    x = bx + lit;
-    if (frac && lit < bw) {             /* the end pixel: as much of the bar as is lit */
+    /* the bar in its colour, to where its end begins */
+    WORD a = (WORD)(lit - ew / 2);
+    if (a > 0)
+        gfx_fill_rgb(g, bx, by, bx + (a < bw ? a : bw) - 1, by + bh - 1, fg);
+    x = bx + (a > 0 ? a : 0);
+    if (soft) {
+        /* the end: SOFT_STEPS bands from the bar's colour to the track's,
+         * centred on the level, so it moves as a soft edge, not a line */
+        for (k = 0; k < SOFT_STEPS; k++) {
+            WORD e = (WORD)(bx + a + (LONG)ew * (k + 1) / SOFT_STEPS);
+            if (e > bx + bw)
+                e = bx + bw;
+            if (e > x) {
+                gfx_fill_rgb(g, x, by, e - 1, by + bh - 1,
+                             gfx_mix_rgb(fg, tk, 2 * k + 1, 2 * SOFT_STEPS));
+                x = e;
+            }
+        }
+    } else if (frac && lit < bw) {      /* the end pixel: as much of the bar as is lit */
         gfx_fill_rgb(g, x, by, x, by + bh - 1, gfx_mix_rgb(tk, fg, frac, 16));
         x++;
     }
-    if (tr16 > ((LONG)(x - bx) << 4)) { /* the trail: from most of the bar's colour to the track's */
-        WORD t0 = x, t1 = (WORD)(bx + ((tr16 + 15) >> 4));
+    if (tr16 > ((LONG)(x - bx) << 4)) { /* the trail: from much of the bar's colour to the track's */
+        WORD t0 = x, x0 = x, t1 = (WORD)(bx + ((tr16 + 15) >> 4));
         if (t1 > bx + bw)
             t1 = bx + bw;
         for (k = 0; k < TRAIL_STEPS && t0 < t1; k++) {
-            WORD e = (WORD)(x + (LONG)(t1 - x) * (k + 1) / TRAIL_STEPS);
+            WORD e = (WORD)(x0 + (LONG)(t1 - x0) * (k + 1) / TRAIL_STEPS);
             if (e > t0) {
                 gfx_fill_rgb(g, t0, by, e - 1, by + bh - 1,
-                             gfx_mix_rgb(tk, fg, (LONG)(TRAIL_STEPS - k) * 8, TRAIL_STEPS * 10));
+                             gfx_mix_rgb(tk, fg, (LONG)(TRAIL_STEPS - k) * 6, TRAIL_STEPS * 10));
                 t0 = e;
             }
         }
@@ -293,7 +309,7 @@ static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL 
             } else
                 p16 = 0;
             if (full || l16 != mt.lit16[i] || t16 != mt.trail16[i] || p16 != mt.peak16[i])
-                meter_shaded(g, bx, by, bw, bh, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL, l16, t16, p16);
+                meter_shaded(g, bx, by, bw, bh, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL, l16, t16, p16, ms->soft);
             mt.lit16[i] = l16;
             mt.trail16[i] = t16;
             mt.peak16[i] = p16;
