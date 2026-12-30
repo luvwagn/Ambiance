@@ -9672,8 +9672,8 @@ static void toggle_plex_on(void)
  * formats are converted either way). The next track it applies to. */
 static void toggle_plex_convert(void)
 {
-    if (plex_tier() < 2)
-        return;                             /* greyed: always on here */
+    if (plex_tier() < 2 && !plex.mhi && !plex.mp3_card)
+        return;                             /* greyed: always on here (as build_plex_settings) */
     plex_set_convert(!plex.convert);
     plex_settings_again(FALSE);
 }
