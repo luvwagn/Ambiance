@@ -3,14 +3,15 @@
  * screen, the same way every time, so what a program does as the pointer
  * passes over it can be timed (Ambiance's hover, with its Debug log on).
  *
- *   ptrpath FROM=<x>,<y> TO=<x>,<y> [STEPS=<n>] [DELAY=<ms>] [REPEAT=<n>] [BACK] [WAIT=<s>]
+ *   ptrpath FROM=<x>,<y> TO=<x>,<y> [STEPS=<n>] [DELAY=<ms>] [REPEAT=<n>] [BACK] [WAIT=<s>] [CLICK]
  *
  * Each step puts the pointer at the next point of the line through
  * input.device (IECLASS_NEWPOINTERPOS, in the front screen's pixels), so
  * the system's mouse speed and acceleration play no part. STEPS points
  * (default 40), DELAY ms apart (default 50); REPEAT runs (default 1); BACK
  * comes back along the line after each run; WAIT seconds first (to bring
- * the program's screen to the front). CTRL-C stops it. It prints the
+ * the program's screen to the front); CLICK clicks the left button at each
+ * point (press and release) after moving there. CTRL-C stops it. It prints the
  * front screen's size, and how long the runs took.
  * Copyright (c) 2026 Brian King, MIT
  */
@@ -30,7 +31,7 @@
 #include <proto/timer.h>
 #include <stdio.h>
 
-static const char __attribute__((used)) version[] = "$VER: ptrpath 1.0 (30.12.2026)";
+static const char __attribute__((used)) version[] = "$VER: ptrpath 1.1 (30.12.2026)";
 
 extern struct ExecBase *SysBase;
 struct IntuitionBase *IntuitionBase;
@@ -46,8 +47,8 @@ static BOOL two(const char *s, LONG *a, LONG *b)
 
 int main(void)
 {
-    static const char tmpl[] = "FROM/K/A,TO/K/A,STEPS/K/N,DELAY/K/N,REPEAT/K/N,BACK/S,WAIT/K/N";
-    LONG args[7] = { 0, 0, 0, 0, 0, 0, 0 };
+    static const char tmpl[] = "FROM/K/A,TO/K/A,STEPS/K/N,DELAY/K/N,REPEAT/K/N,BACK/S,WAIT/K/N,CLICK/S";
+    LONG args[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     struct RDArgs *ra;
     struct MsgPort *ip = NULL, *tp = NULL;
     struct IOStdReq *ir = NULL;
@@ -58,12 +59,12 @@ int main(void)
     struct EClockVal e0, e1;
     ULONG efreq;
     LONG x0, y0, x1, y1, steps = 40, delay = 50, repeat = 1, wait = 0, r, k, moves = 0;
-    BOOL back, brk = FALSE;
+    BOOL back, click, brk = FALSE;
     int rc = 20;
     char line[160];
 
     if (!(ra = ReadArgs((CONST_STRPTR)tmpl, args, NULL))) {
-        PutStr((CONST_STRPTR)"ptrpath FROM=<x>,<y> TO=<x>,<y> [STEPS=<n>] [DELAY=<ms>] [REPEAT=<n>] [BACK] [WAIT=<s>]\n");
+        PutStr((CONST_STRPTR)"ptrpath FROM=<x>,<y> TO=<x>,<y> [STEPS=<n>] [DELAY=<ms>] [REPEAT=<n>] [BACK] [WAIT=<s>] [CLICK]\n");
         return 20;
     }
     if (!two((const char *)args[0], &x0, &y0) || !two((const char *)args[1], &x1, &y1)) {
@@ -78,6 +79,7 @@ int main(void)
     if (args[4])
         repeat = *(LONG *)args[4];
     back = args[5] != 0;
+    click = args[7] != 0;
     if (args[6])
         wait = *(LONG *)args[6];
     if (steps < 1)
@@ -140,6 +142,21 @@ int main(void)
                 ir->io_Length = sizeof(ev);
                 DoIO((struct IORequest *)ir);
                 moves++;
+                if (click) {
+                    int b;
+                    for (b = 0; b < 2; b++) {
+                        ev.ie_NextEvent = NULL;
+                        ev.ie_Class = IECLASS_RAWMOUSE;
+                        ev.ie_SubClass = 0;
+                        ev.ie_Code = b ? (IECODE_LBUTTON | IECODE_UP_PREFIX) : IECODE_LBUTTON;
+                        ev.ie_Qualifier = IEQUALIFIER_RELATIVEMOUSE | (b ? 0 : IEQUALIFIER_LEFTBUTTON);
+                        ev.ie_X = ev.ie_Y = 0;
+                        ir->io_Command = IND_WRITEEVENT;
+                        ir->io_Data = (APTR)&ev;
+                        ir->io_Length = sizeof(ev);
+                        DoIO((struct IORequest *)ir);
+                    }
+                }
                 if (delay) {
                     tr->tr_node.io_Command = TR_ADDREQUEST;
                     tr->tr_time.tv_secs = (ULONG)delay / 1000;

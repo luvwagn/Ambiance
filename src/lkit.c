@@ -34,7 +34,7 @@ static ULONG lkt_blits, lkt_bpx;
 static ULONG lkt_same;                  /* groups of 32 left as the planes had them (ck_c2p) */
 /* Every output's drawing calls (Debug's hover lines): fills and their
  * pixels, rows of pixels written, shows; read and kept by the caller */
-ULONG lkc_fills, lkc_fillpx, lkc_rows, lkc_rowpx, lkc_shows, lkc_showpx;        /* copies the blitter made, pixels they moved */
+ULONG lkc_fills, lkc_fillpx, lkc_rows, lkc_rowpx, lkc_shows, lkc_showpx, lkc_grads;        /* copies the blitter made, pixels they moved */
 void lk_blits(ULONG *n, ULONG *kpx)
 {
     *n = lkt_blits;
@@ -88,6 +88,9 @@ void lk_prof(char *buf)
  * moment) or the canvas; what has changed on the canvas since lk_show. */
 struct LkTarget {
     struct Gfx *g;
+    struct BitMap *gbm;         /* the background's gradient as drawn (rtg_grad), its */
+    long gx, gy, gw, gh;        /*   place and colours; NULL: none kept */
+    unsigned long gtop, gbot;
     struct BitMap *bm;
     struct RastPort rp;
     long x0, y0, x1, y1;        /* changed: x0 > x1 when nothing */
@@ -199,6 +202,52 @@ static void rtg_rows(void *ctx, long x, long y, long w, long h, const unsigned l
     WritePixelArray((APTR)px, 0, 0, (UWORD)(mod * 4), target_rp(t), (UWORD)x, (UWORD)(y - t->oy), (UWORD)w,
                     (UWORD)h, RECTFMT_ARGB);
     LKP_END(LKP_ROWS);
+}
+
+/* The background's gradient kept on the card as it was drawn, and put
+ * back with its blitter (a canvas's only; one at a time, half the screen
+ * or more): drawn on a 16-bit screen it is dithered, pixels the CPU writes
+ * one by one over the bus, most of a whole draw's time on a ZZ9000 */
+static int rtg_grad(void *ctx, int op, long x, long y, long w, long h, long vx, long vy, long vw, long vh,
+                    unsigned long top, unsigned long bottom)
+{
+    struct LkTarget *t = ctx;
+    if (!t->bm || !t->own || t->oy)
+        return 0;
+    if (op == LKG_USE) {
+        if (!t->gbm || x != t->gx || y != t->gy || w != t->gw || h != t->gh || top != t->gtop ||
+            bottom != t->gbot)
+            return 0;
+        BltBitMap(t->gbm, (WORD)(vx - x), (WORD)(vy - y), t->bm, (WORD)vx, (WORD)vy, (WORD)vw, (WORD)vh, 0xC0,
+                  0xFF, NULL);
+        touched(t, vx, vy, vw, vh);
+        lkc_grads++;
+        return 1;
+    }
+    if (w < t->g->w / 2 || h < t->g->h / 2)
+        return 0;                       /* (a small one: drawn each time) */
+    if (t->gbm && (t->gw != w || t->gh != h)) {
+        WaitBlit();
+        FreeBitMap(t->gbm);
+        t->gbm = NULL;
+    }
+    if (!t->gbm) {
+        t->gbm = AllocBitMap((ULONG)w, (ULONG)h, GetBitMapAttr(t->bm, BMA_DEPTH), BMF_MINPLANES, t->bm);
+        if (t->gbm && !GetCyberMapAttr(t->gbm, CYBRMATTR_ISCYBERGFX)) {
+            FreeBitMap(t->gbm);         /* (not on the card: no faster than drawing it) */
+            t->gbm = NULL;
+        }
+        if (!t->gbm)
+            return 0;
+    }
+    BltBitMap(t->bm, (WORD)x, (WORD)y, t->gbm, 0, 0, (WORD)w, (WORD)h, 0xC0, 0xFF, NULL);
+    t->gx = x;
+    t->gy = y;
+    t->gw = w;
+    t->gh = h;
+    t->gtop = top;
+    t->gbot = bottom;
+    return 1;
 }
 
 /* A block moved (a layout's wall gliding): the card's blitter, the canvas
@@ -632,6 +681,7 @@ BOOL lk_open_mem(struct Gfx *g, struct LkOut *o, ULONG *px, WORD y0, WORD w, WOR
     o->fill = mem_fill;
     o->rows = mem_rows;
     o->copy = NULL;
+    o->grad = NULL;
     o->bits = 24;
     o->cov_steps = 0;
     o->bufn = (long)w * 16;
@@ -889,6 +939,7 @@ BOOL lk_open_chunky(struct Gfx *g, struct LkOut *o)
     o->fill = ck_fill;
     o->rows = ck_rows;
     o->copy = ck_copy;
+    o->grad = NULL;
     o->bits = 24;                       /* (made pens here, as each pixel is drawn) */
     o->cov_steps = 4;                   /* text's edges in 4 steps: few pens, none dithered */
     o->bufn = (long)g->w * 16;
@@ -1395,6 +1446,7 @@ BOOL lk_open(struct Gfx *g, struct LkOut *o, BOOL canvas)
     o->fill = rtg_fill;
     o->rows = rtg_rows;
     o->copy = rtg_copy;
+    o->grad = rtg_grad;
     o->bits = (int)bits;
     o->cov_steps = 0;
     o->bufn = (long)g->w * 16;
@@ -1434,6 +1486,7 @@ BOOL lk_open_strip(struct Gfx *g, struct LkOut *o, struct BitMap *bm, WORD y0, W
     o->fill = rtg_fill;
     o->rows = rtg_rows;
     o->copy = rtg_copy;
+    o->grad = rtg_grad;
     o->bits = (int)bits;
     o->cov_steps = 0;
     o->bufn = (long)w * 16;
@@ -1960,6 +2013,10 @@ void lk_close(struct LkOut *o)
         if (t->blitting)
             WaitBlit();                 /* (a copy of ours still under way) */
         ck_sprites_free(t);
+        if (t->gbm) {
+            WaitBlit();
+            FreeBitMap(t->gbm);
+        }
         if (t->bm && t->own) {
             WaitBlit();
             FreeBitMap(t->bm);

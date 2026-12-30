@@ -17301,8 +17301,20 @@ static void lv_frame_(void)
                 lv.eng->changed(scr, LC_SELECT), lvt_parts++, k = 2;
             else if (details_only)
                 lv.eng->changed(scr, LC_DETAILS), lvt_parts++, k = 3;
-            else
-                lk_fresh(&lv.out), lv.eng->draw(scr), lvt_whole++;
+            else {
+                ULONG f0 = lkc_fills, r0 = lkc_rows, rp0 = lkc_rowpx, g0 = lkc_grads;
+                lk_fresh(&lv.out);
+                lv.eng->draw(scr);
+                lvt_whole++;
+                if (amb_log_path()) {
+                    char b[160];
+                    sprintf(b, "screen %ld drawn whole in %lu ms: %lu fills, %lu rows (%lu K pixels), "
+                            "%lu backgrounds from the card", (long)scr, (unsigned long)(time_ms() - t0),
+                            (unsigned long)(lkc_fills - f0), (unsigned long)(lkc_rows - r0),
+                            (unsigned long)((lkc_rowpx - rp0) / 1000), (unsigned long)(lkc_grads - g0));
+                    amb_log("layout", b);
+                }
+            }
             if (k >= 0) {
                 lvp_n[k]++;
                 lvp_ms[k] += time_ms() - t0;

@@ -59,7 +59,7 @@ extern BOOL lk_blit_ok;              /* an AGA screen's copies by the blitter (d
 void lk_blits(ULONG *n, ULONG *kpx); /* copies the blitter made, K pixels moved (since last) */
 void lk_pens(ULONG *short_of, ULONG *least_free);
 void lk_prof(char *buf);
-extern ULONG lkc_fills, lkc_fillpx, lkc_rows, lkc_rowpx, lkc_shows, lkc_showpx;  /* drawing calls, all outputs */
+extern ULONG lkc_fills, lkc_fillpx, lkc_rows, lkc_rowpx, lkc_shows, lkc_showpx, lkc_grads;  /* drawing calls, all outputs */
 void lk_cover_cache_free(void);  /* text coverage kept (lk_text): let go (another font) */
 BOOL lk_vgrad8(struct LkOut *o, long x, long y, long w, long h, unsigned long a, unsigned long b);
 /* the big letter by hardware sprites (AGA, an 8-bit layout): TRUE if so */

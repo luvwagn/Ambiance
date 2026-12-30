@@ -35,7 +35,14 @@ struct LkOut {
     long bufn;                  /*   bufn of them (at least the widest row) */
     int cov_steps;              /* text's edges in this many steps (0: all 16; an 8-bit
                                  * screen's 4, so they take few pens) */
+    /* a vertical gradient (x, y, w, h, top to bottom) kept as drawn: op
+     * LKG_USE its part vx, vy, vw, vh put back from what is kept (1: done,
+     * 0: not kept); LKG_KEEP all of it just drawn, kept (NULL: never) */
+    int (*grad)(void *ctx, int op, long x, long y, long w, long h, long vx, long vy, long vw, long vh,
+                unsigned long top, unsigned long bottom);
 };
+#define LKG_USE 0
+#define LKG_KEEP 1
 
 /* What is under text: a vertical gradient from top (at row y) to bottom
  * (at row y + h - 1), or one colour (top == bottom). */
