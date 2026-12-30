@@ -449,15 +449,19 @@ LONG rinset16(LONG j, LONG h, LONG r)
 
 void rshape(LONG x, LONG y, LONG w, LONG h, LONG r, ULONG c)
 {
-    LONG j;
+    /* rows with the same inset as one fill: the straight middle is one,
+     * not a call a row (a card's call costs far more than its pixels) */
+    LONG j, j1;
     if (r * 2 > h)
         r = h / 2;
     if (r * 2 > w)
         r = w / 2;
-    for (j = 0; j < h; j++) {
+    for (j = 0; j < h; j = j1) {
         LONG in = (rinset16(j, h, r) + 8) / 16;
+        for (j1 = j + 1; j1 < h && (rinset16(j1, h, r) + 8) / 16 == in; j1++)
+            ;
         if (w - 2 * in > 0)
-            H->fill((WORD)(x + in), (WORD)(y + j), (WORD)(w - 2 * in), 1, c);
+            H->fill((WORD)(x + in), (WORD)(y + j), (WORD)(w - 2 * in), (WORD)(j1 - j), c);
     }
 }
 

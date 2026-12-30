@@ -31,7 +31,10 @@ BOOL lk_blit_ok = TRUE;                 /* (Ambiance/LayoutBlit: 0, a copy c2p'd
 BOOL lk_beam_ok = TRUE;                 /* (Ambiance/LayoutBeam: 0, the planes changed whenever) */
 static ULONG lkt_show, lkt_pic, lkt_px, lkt_gc, lkt_short, lkt_free = 999;
 static ULONG lkt_blits, lkt_bpx;
-static ULONG lkt_same;                  /* groups of 32 left as the planes had them (ck_c2p) */        /* copies the blitter made, pixels they moved */
+static ULONG lkt_same;                  /* groups of 32 left as the planes had them (ck_c2p) */
+/* Every output's drawing calls (Debug's hover lines): fills and their
+ * pixels, rows of pixels written, shows; read and kept by the caller */
+ULONG lkc_fills, lkc_fillpx, lkc_rows, lkc_rowpx, lkc_shows, lkc_showpx;        /* copies the blitter made, pixels they moved */
 void lk_blits(ULONG *n, ULONG *kpx)
 {
     *n = lkt_blits;
@@ -170,17 +173,32 @@ static void touched(struct LkTarget *t, long x, long y, long w, long h)
 
 static void rtg_fill(void *ctx, long x, long y, long w, long h, unsigned long rgb)
 {
+    /* (as ck_fill: one in eight timed, eight times that counted) */
+    static UBYTE every;
     struct LkTarget *t = ctx;
+    ULONG t0 = 0;
+    BOOL timed = !(++every & 7);
     touched(t, x, y, w, h);
+    lkc_fills++;
+    lkc_fillpx += (ULONG)w * (ULONG)h;
+    if (timed)
+        t0 = time_ticks(&lkp_hz);
     FillPixelArray(target_rp(t), (UWORD)x, (UWORD)(y - t->oy), (UWORD)w, (UWORD)h, (ULONG)rgb);
+    lkp_n[LKP_FILL]++;
+    if (timed)
+        lkp_t[LKP_FILL] += (time_ticks(&lkp_hz) - t0) * 8;
 }
 
 static void rtg_rows(void *ctx, long x, long y, long w, long h, const unsigned long *px, long mod)
 {
     struct LkTarget *t = ctx;
+    LKP_BEGIN;
     touched(t, x, y, w, h);
+    lkc_rows += (ULONG)h;
+    lkc_rowpx += (ULONG)w * (ULONG)h;
     WritePixelArray((APTR)px, 0, 0, (UWORD)(mod * 4), target_rp(t), (UWORD)x, (UWORD)(y - t->oy), (UWORD)w,
                     (UWORD)h, RECTFMT_ARGB);
+    LKP_END(LKP_ROWS);
 }
 
 /* A block moved (a layout's wall gliding): the card's blitter, the canvas
@@ -1723,8 +1741,14 @@ void lk_show(struct LkOut *o)
     if (!t || !t->bm || !t->own || t->x0 > t->x1)
         return;
     gfx_dirty();
-    BltBitMapRastPort(t->bm, (WORD)t->x0, (WORD)t->y0, t->g->rp, (WORD)t->x0, (WORD)t->y0,
-                      (WORD)(t->x1 - t->x0 + 1), (WORD)(t->y1 - t->y0 + 1), 0xC0);
+    {
+        LKP_BEGIN;                      /* (the canvas to the screen: the card's blitter) */
+        lkc_shows++;
+        lkc_showpx += (ULONG)(t->x1 - t->x0 + 1) * (ULONG)(t->y1 - t->y0 + 1);
+        BltBitMapRastPort(t->bm, (WORD)t->x0, (WORD)t->y0, t->g->rp, (WORD)t->x0, (WORD)t->y0,
+                          (WORD)(t->x1 - t->x0 + 1), (WORD)(t->y1 - t->y0 + 1), 0xC0);
+        LKP_END(LKP_BLIT);
+    }
     t->x0 = 1;
     t->x1 = 0;
 }

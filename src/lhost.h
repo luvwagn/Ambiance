@@ -35,6 +35,8 @@ struct Page;
 struct IntuiMessage;
 void lv_frame(void);            /* chosen, possible, shown: drawn if anything changed */
 void lv_timing(ULONG *ms, ULONG *whole, ULONG *parts);   /* its time since last asked (Debug) */
+void lv_hover_timing(ULONG *moves, ULONG *n, ULONG *ms, ULONG *worst);  /* pointer moves, hovers drawn (Debug) */
+extern ULONG lv_moves_skipped;
 BOOL lv_on(void);               /* a layout draws the screen now */
 BOOL lv_key(struct IntuiMessage *im);    /* TRUE: the layout's (or the wheel's), done */
 BOOL lv_mouse(struct IntuiMessage *im);  /* TRUE: taken (the classic hit tests would be wrong) */

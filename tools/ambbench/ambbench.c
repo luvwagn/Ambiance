@@ -17,8 +17,14 @@
  *   VIDEO  mpegv.library (PROGDIR:Libs): each file's pictures decoded,
  *          ms a picture; again with B pictures passed over; and at half
  *          size
+ *   RTG    the graphics card's calls as Ambiance's layouts make them, on a
+ *          screen in the Workbench's mode and on a canvas bitmap beside it:
+ *          a fill a row high (the cost of one call), big fills, a rounded
+ *          panel drawn a row a call and with its middle as one fill, a glow,
+ *          WritePixelArray rows, and the canvas shown on the screen. Only
+ *          when asked for (ONLY=RTG): it opens a screen for a few seconds.
  *
- *   ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO] [MP3=<file>] [VIDEO=<file>...] [QUICK]
+ *   ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG] [MP3=<file>] [VIDEO=<file>...] [QUICK]
  *
  * Default files: PROGDIR:Bench/g128.mp3, PROGDIR:Bench/pal.m2v and
  * PROGDIR:Bench/ps.mpg. CTRL-C stops it between tests. The report goes to
@@ -41,17 +47,27 @@
 #include <libraries/mpegv.h>
 #include <proto/mpegv.h>
 #include <libraries/mpega.h>
+#include <intuition/intuition.h>
+#include <intuition/screens.h>
+#include <graphics/gfx.h>
+#include <cybergraphx/cybergraphics.h>
+#include <proto/intuition.h>
+#include <proto/graphics.h>
+#include <proto/cybergraphics.h>
 #include "../../src/ham8.h"
 #include <string.h>
 #include <stdio.h>
 #include "../zzprobe/stackcall.h"
 
-static const char __attribute__((used)) version[] = "$VER: ambbench 1.0 (23.11.2026)";
+static const char __attribute__((used)) version[] = "$VER: ambbench 1.2 (30.12.2026)";
 
 extern struct ExecBase *SysBase;
 struct Device *TimerBase;
 struct Library *MpegvBase;
 static struct Library *MPEGABase;
+struct IntuitionBase *IntuitionBase;
+struct GfxBase *GfxBase;
+struct Library *CyberGfxBase;
 
 static struct timerequest treq;
 static ULONG efreq;
@@ -708,6 +724,271 @@ static void bench_video(const char *const *files)
     MpegvBase = NULL;
 }
 
+
+/* ------------------------------------------------------------ RTG */
+/* Drawing through cybergraphics as Ambiance's layouts do (lkit.c's
+ * rtg_fill, rtg_rows and lk_show), timed to the end of the card's work: a
+ * pixel read back after each batch waits for what is queued. */
+static struct RastPort *rtg_rp;
+static ULONG rtg_sink;
+
+static ULONG rtg_sync(struct RastPort *rp)
+{
+    return ReadRGBPixel(rp, 0, 0);
+}
+
+static void rtg_line(const char *what, ULONG us, ULONG calls, ULONG px)
+{
+    char line[200], t[32];
+    fmt_ms(t, us);
+    if (px)
+        sprintf(line, "  %-46s %9s  %4ld.%01ld us a call, %ld Mpixels/s", what, t, (long)(us / calls),
+                (long)(us * 10 / calls % 10), (long)(us ? px / us : 0));
+    else
+        sprintf(line, "  %-46s %9s  %4ld.%01ld us a call", what, t, (long)(us / calls), (long)(us * 10 / calls % 10));
+    sayf(line);
+}
+
+/* the inset of a rounded box's row j (h rows, radius r), as lshare.c's
+ * rinset16, rounded to a pixel */
+static LONG inset_at(LONG j, LONG h, LONG r)
+{
+    LONG dy2, v, s, b;
+    if (j < r)
+        dy2 = 2 * (r - j) - 1;
+    else if (j >= h - r)
+        dy2 = 2 * (j - (h - r)) + 1;
+    else
+        return 0;
+    v = 256 * r * r - 64 * dy2 * dy2;
+    if (v < 0)
+        v = 0;
+    for (s = 0, b = 1L << 30; b; b >>= 2)    /* isqrt */
+        if (v >= s + b) {
+            v -= s + b;
+            s = (s >> 1) + b;
+        } else
+            s >>= 1;
+    return (16 * r - s + 8) / 16;
+}
+
+/* a rounded box a row a call (rshape today), or its curved rows a call and
+ * the straight middle as one fill: the calls it made */
+static ULONG panel(struct RastPort *rp, LONG x, LONG y, LONG w, LONG h, LONG r, ULONG c, BOOL merged)
+{
+    LONG j, n = 0;
+    for (j = 0; j < h; j++) {
+        LONG in = inset_at(j, h, r);
+        if (merged && j >= r && j < h - r) {
+            FillPixelArray(rp, (UWORD)x, (UWORD)(y + j), (UWORD)w, (UWORD)(h - 2 * r), c);
+            j = h - r - 1;
+            n++;
+            continue;
+        }
+        if (w - 2 * in > 0) {
+            FillPixelArray(rp, (UWORD)(x + in), (UWORD)(y + j), (UWORD)(w - 2 * in), 1, c);
+            n++;
+        }
+    }
+    return n;
+}
+
+static void rtg_on(struct RastPort *rp, const char *where, LONG sw, LONG sh)
+{
+    char what[80];
+    ULONG t0, us, i, n;
+    LONG W = sw > 400 ? 400 : sw - 8;
+    rtg_rp = rp;
+    sprintf(what, "  on the %s:", where);
+    sayf(what);
+    /* one call's cost: fills a row high */
+    rtg_sink += rtg_sync(rp);
+    n = quick ? 500 : 2000;
+    t0 = now_us();
+    for (i = 0; i < n; i++)
+        FillPixelArray(rp, 4, (UWORD)(4 + (i & 63)), (UWORD)W, 1, (i & 1) ? 0x203040UL : 0x304050UL);
+    rtg_sink += rtg_sync(rp);
+    us = now_us() - t0;
+    sprintf(what, "fill %ld x 1 (a rounded box's row), %ld times", (long)W, (long)n);
+    rtg_line(what, us, n, (ULONG)W * n);
+    if (stop())
+        return;
+    n = quick ? 500 : 2000;
+    t0 = now_us();
+    for (i = 0; i < n; i++)
+        FillPixelArray(rp, 4, (UWORD)(4 + (i & 63)), 8, 1, (i & 1) ? 0x203040UL : 0x304050UL);
+    rtg_sink += rtg_sync(rp);
+    us = now_us() - t0;
+    sprintf(what, "fill 8 x 1 (a corner's row), %ld times", (long)n);
+    rtg_line(what, us, n, 0);
+    /* big fills */
+    n = quick ? 20 : 100;
+    t0 = now_us();
+    for (i = 0; i < n; i++)
+        FillPixelArray(rp, 4, 4, (UWORD)W, 200, (i & 1) ? 0x203040UL : 0x304050UL);
+    rtg_sink += rtg_sync(rp);
+    us = now_us() - t0;
+    sprintf(what, "fill %ld x 200, %ld times", (long)W, (long)n);
+    rtg_line(what, us, n, (ULONG)W * 200 * n);
+    n = quick ? 4 : 10;
+    t0 = now_us();
+    for (i = 0; i < n; i++)
+        FillPixelArray(rp, 0, 0, (UWORD)sw, (UWORD)sh, (i & 1) ? 0x203040UL : 0x304050UL);
+    rtg_sink += rtg_sync(rp);
+    us = now_us() - t0;
+    sprintf(what, "fill the whole %ld x %ld, %ld times", (long)sw, (long)sh, (long)n);
+    rtg_line(what, us, n, (ULONG)sw * sh * n);
+    if (stop())
+        return;
+    /* a Showcase tile: 170 x 60, radius 6, and its glow (5 rings, each a
+     * whole rounded box a pixel bigger, as lshare.c's glow) */
+    {
+        ULONG calls = 0;
+        n = quick ? 20 : 100;
+        t0 = now_us();
+        for (i = 0; i < n; i++)
+            calls += panel(rp, 40, 40, 170, 60, 6, (i & 1) ? 0x203040UL : 0x304050UL, FALSE);
+        rtg_sink += rtg_sync(rp);
+        us = now_us() - t0;
+        sprintf(what, "tile 170 x 60 a row a call (%ld calls)", (long)(calls / n));
+        rtg_line(what, us, n, 0);
+        calls = 0;
+        t0 = now_us();
+        for (i = 0; i < n; i++)
+            calls += panel(rp, 40, 40, 170, 60, 6, (i & 1) ? 0x203040UL : 0x304050UL, TRUE);
+        rtg_sink += rtg_sync(rp);
+        us = now_us() - t0;
+        sprintf(what, "tile 170 x 60, middle one fill (%ld calls)", (long)(calls / n));
+        rtg_line(what, us, n, 0);
+        calls = 0;
+        t0 = now_us();
+        for (i = 0; i < n; i++) {
+            LONG k;
+            for (k = 5; k >= 1; k--)
+                calls += panel(rp, 40 - k, 40 - k, 170 + 2 * k, 60 + 2 * k, 6 + k, 0x101820UL * (ULONG)k, FALSE);
+            calls += panel(rp, 40, 40, 170, 60, 6, 0x304050UL, FALSE);
+        }
+        rtg_sink += rtg_sync(rp);
+        us = now_us() - t0;
+        sprintf(what, "tile with its glow, a row a call (%ld calls)", (long)(calls / n));
+        rtg_line(what, us, n, 0);
+    }
+    if (stop())
+        return;
+    /* rows of pixels: text and pictures (WritePixelArray, ARGB) */
+    {
+        ULONG *px = AllocVec((ULONG)W * 16 * 4, MEMF_ANY | MEMF_CLEAR);
+        if (px) {
+            for (i = 0; i < (ULONG)W * 16; i++)
+                px[i] = 0x00102030UL + i * 0x010101UL;
+            n = quick ? 50 : 200;
+            t0 = now_us();
+            for (i = 0; i < n; i++)
+                WritePixelArray(px, 0, 0, (UWORD)(W * 4), rp, 4, (UWORD)(4 + (i & 31)), (UWORD)W, 16, RECTFMT_ARGB);
+            rtg_sink += rtg_sync(rp);
+            us = now_us() - t0;
+            sprintf(what, "WritePixelArray %ld x 16 ARGB, %ld times", (long)W, (long)n);
+            rtg_line(what, us, n, (ULONG)W * 16 * n);
+            n = quick ? 500 : 2000;
+            t0 = now_us();
+            for (i = 0; i < n; i++)
+                WritePixelArray(px, 0, 0, (UWORD)(W * 4), rp, 4, (UWORD)(4 + (i & 31)), 8, 12, RECTFMT_ARGB);
+            rtg_sink += rtg_sync(rp);
+            us = now_us() - t0;
+            sprintf(what, "WritePixelArray 8 x 12 (a glyph), %ld times", (long)n);
+            rtg_line(what, us, n, 0);
+            FreeVec(px);
+        }
+    }
+}
+
+static void bench_rtg(void)
+{
+    struct Screen *wb, *scr = NULL;
+    struct BitMap *canvas = NULL;
+    struct RastPort crp;
+    ULONG mode, depth, t0, us, i, n;
+    LONG sw, sh;
+    char line[200];
+    heading("RTG: the card's drawing calls, as Ambiance's layouts make them");
+    if (!(IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 39)) ||
+        !(GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 39)) ||
+        !(CyberGfxBase = OpenLibrary((CONST_STRPTR)"cybergraphics.library", 41))) {
+        sayf("  no cybergraphics.library 41: no RTG test");
+        goto out;
+    }
+    if (!(wb = LockPubScreen(NULL))) {
+        sayf("  no Workbench screen");
+        goto out;
+    }
+    mode = GetVPModeID(&wb->ViewPort);
+    sw = wb->Width;
+    sh = wb->Height;
+    depth = GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH);
+    if (!GetCyberMapAttr(wb->RastPort.BitMap, CYBRMATTR_ISCYBERGFX))
+        depth = 0;
+    UnlockPubScreen(NULL, wb);
+    if (!depth || !IsCyberModeID(mode)) {
+        sayf("  the Workbench is not on the graphics card: no RTG test");
+        goto out;
+    }
+    sprintf(line, "  the Workbench's mode: %ld x %ld, %ld bits (mode $%08lx); %.60s", (long)sw, (long)sh, (long)depth,
+            (unsigned long)mode, CyberGfxBase->lib_IdString ? (const char *)CyberGfxBase->lib_IdString : "");
+    sayf(line);
+    sprintf(line, "  cybergraphics.library %ld.%ld", (long)CyberGfxBase->lib_Version, (long)CyberGfxBase->lib_Revision);
+    sayf(line);
+    scr = OpenScreenTags(NULL, SA_DisplayID, mode, SA_Width, sw, SA_Height, sh, SA_Depth, depth, SA_Quiet, TRUE,
+                         SA_ShowTitle, FALSE, SA_Type, CUSTOMSCREEN, SA_Title, (ULONG)"ambbench RTG", TAG_DONE);
+    if (!scr) {
+        sayf("  a screen in that mode did not open");
+        goto out;
+    }
+    sh = scr->Height;
+    sw = scr->Width;
+    rtg_on(&scr->RastPort, "screen", sw, sh);
+    if (!stop() &&
+        (canvas = AllocBitMap((ULONG)sw, (ULONG)sh, depth, BMF_MINPLANES, scr->RastPort.BitMap)) &&
+        GetCyberMapAttr(canvas, CYBRMATTR_ISCYBERGFX)) {
+        InitRastPort(&crp);
+        crp.BitMap = canvas;
+        rtg_on(&crp, "canvas (a bitmap on the card, as Ambiance draws)", sw, sh);
+        if (!stop()) {
+            /* the canvas shown: lk_show's copy of what changed */
+            n = quick ? 5 : 20;
+            t0 = now_us();
+            for (i = 0; i < n; i++)
+                BltBitMapRastPort(canvas, 0, 0, &scr->RastPort, 0, 0, (WORD)sw, (WORD)sh, 0xC0);
+            rtg_sink += rtg_sync(&scr->RastPort);
+            us = now_us() - t0;
+            sprintf(line, "canvas to screen, whole %ld x %ld, %ld times", (long)sw, (long)sh, (long)n);
+            rtg_line(line, us, n, (ULONG)sw * sh * n);
+            n = quick ? 50 : 200;
+            t0 = now_us();
+            for (i = 0; i < n; i++)
+                BltBitMapRastPort(canvas, 40, 40, &scr->RastPort, 40, 40, 180, 70, 0xC0);
+            rtg_sink += rtg_sync(&scr->RastPort);
+            us = now_us() - t0;
+            sprintf(line, "canvas to screen, a tile 180 x 70, %ld times", (long)n);
+            rtg_line(line, us, n, 0);
+        }
+    } else if (!brk)
+        sayf("  (no canvas bitmap on the card)");
+out:
+    if (canvas)
+        FreeBitMap(canvas);
+    if (scr)
+        CloseScreen(scr);
+    if (CyberGfxBase)
+        CloseLibrary(CyberGfxBase);
+    if (GfxBase)
+        CloseLibrary((struct Library *)GfxBase);
+    if (IntuitionBase)
+        CloseLibrary((struct Library *)IntuitionBase);
+    CyberGfxBase = NULL;
+    GfxBase = NULL;
+    IntuitionBase = NULL;
+}
+
 /* ------------------------------------------------------------ main */
 static ULONG run(void *unused)
 {
@@ -722,7 +1003,7 @@ static ULONG run(void *unused)
     BPTR fh;
     (void)unused;
     if (!ra) {
-        PutStr((CONST_STRPTR)"ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO] [MP3=<file>] [VIDEO=<file>...] [QUICK]\n");
+        PutStr((CONST_STRPTR)"ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG] [MP3=<file>] [VIDEO=<file>...] [QUICK]\n");
         return 20;
     }
     only = (const char *)args[0];
@@ -750,7 +1031,7 @@ static ULONG run(void *unused)
     dt.dat_StrTime = (STRPTR)clock;
     date[0] = clock[0] = 0;
     DateToStr(&dt);
-    sprintf(line, "======== ambbench 1.1, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
+    sprintf(line, "======== ambbench 1.2, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
     sayf(line);
     machine();
     if (!only || same(only, "MEM"))
@@ -763,6 +1044,8 @@ static ULONG run(void *unused)
         bench_mp3(mp3);
     if (!brk && (!only || same(only, "VIDEO")))
         bench_video(video);
+    if (!brk && only && same(only, "RTG"))
+        bench_rtg();
     if (out && (fh = Open((CONST_STRPTR)"PROGDIR:ambbench.txt", MODE_READWRITE))) {
         Seek(fh, 0, OFFSET_END);
         Write(fh, out, outn);

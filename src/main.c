@@ -4343,7 +4343,13 @@ static void dbg_load_log(void)
             }
         }
         {
-            ULONG lms, lw, lp;
+            ULONG lms, lw, lp, hm, hn, hms, hw;
+            lv_hover_timing(&hm, &hn, &hms, &hw);
+            if (hm)                     /* the pointer's moves, and the hover drawn again */
+                sprintf(rp + strlen(rp), ", pointer %lu moves (%lu passed over), %lu hovers drawn in %lu ms (longest %lu ms)",
+                        (unsigned long)hm, (unsigned long)lv_moves_skipped, (unsigned long)hn, (unsigned long)hms,
+                        (unsigned long)hw);
+            lv_moves_skipped = 0;
             lv_timing(&lms, &lw, &lp);
             if (lms || lw || lp) {      /* a layout's: its time drawing, and how */
                 ULONG ss, ps, kpx, gcs;
@@ -14940,8 +14946,21 @@ static int app_main(void)
                     ui_input_seen();        /* the interface in use: as playback's priority */
                 if (np_full && np_full_input(&copy))
                     continue;               /* (Flow on the whole screen: its own) */
-                if (copy.Class == IDCMP_MOUSEMOVE)
+                if (copy.Class == IDCMP_MOUSEMOVE) {
+                    /* moves queued behind this one: only the last is followed
+                     * (a hover drawn for each, one after another, fell behind) */
+                    struct IntuiMessage *nx;
+                    BOOL later;
+                    Forbid();
+                    nx = (struct IntuiMessage *)g.win->UserPort->mp_MsgList.lh_Head;
+                    later = nx->ExecMessage.mn_Node.ln_Succ && nx->Class == IDCMP_MOUSEMOVE;
+                    Permit();
+                    if (later) {
+                        lv_moves_skipped++;
+                        continue;
+                    }
                     gfx_window_rmb(&g, copy.MouseY);    /* title bar: the menus */
+                }
                 if (gfx_window_msg(&g, copy.Class, copy.Code)) {
                     if (gfx_close_asked)
                         running = FALSE;    /* the close gadget: as Esc on the menu twice */
@@ -17453,6 +17472,35 @@ BOOL lv_key(struct IntuiMessage *im)
     return lv.eng->input(scr, a, arg) == LR_DONE;
 }
 
+/* The pointer's hover drawn again (Debug: a line each, and the load
+ * line's totals): how long the layout drew, how long the canvas took to
+ * show, and the drawing calls it made */
+static ULONG lvh_moves, lvh_n, lvh_ms, lvh_worst;
+ULONG lv_moves_skipped;         /* pointer moves passed over, a later one queued (Debug) */
+static void lv_hover_log(int scr, WORD x, WORD y, ULONG draw, ULONG show, ULONG fills, ULONG fpx, ULONG rows,
+                         ULONG spx)
+{
+    char b[200];
+    lvh_n++;
+    lvh_ms += draw + show;
+    if (draw + show > lvh_worst)
+        lvh_worst = draw + show;
+    if (!amb_log_path())
+        return;
+    sprintf(b, "screen %ld at %ld,%ld: drawn %lu ms, shown %lu ms; %lu fills (%lu K pixels), %lu rows, "
+            "%lu K pixels shown", (long)scr, (long)x, (long)y, (unsigned long)draw, (unsigned long)show,
+            (unsigned long)fills, (unsigned long)(fpx / 1000), (unsigned long)rows, (unsigned long)(spx / 1000));
+    amb_log("hover", b);
+}
+void lv_hover_timing(ULONG *moves, ULONG *n, ULONG *ms, ULONG *worst)
+{
+    *moves = lvh_moves;
+    *n = lvh_n;
+    *ms = lvh_ms;
+    *worst = lvh_worst;
+    lvh_moves = lvh_n = lvh_ms = lvh_worst = 0;
+}
+
 BOOL lv_mouse(struct IntuiMessage *im)
 {
     if (!lv.on)
@@ -17463,11 +17511,18 @@ BOOL lv_mouse(struct IntuiMessage *im)
             pointer_show();
         set_mouse_mode(TRUE);               /* (the keys' choice shown no more) */
         /* what the pointer is over: the layout's hover glow */
+        lvh_moves++;
         if (lv.eng->pointer && g.win) {
+            ULONG t0 = time_ms(), t1, f0 = lkc_fills, fp0 = lkc_fillpx, r0 = lkc_rows, s0 = lkc_showpx;
+            int scr = lv_screen();
             lk_clip(&lv.out, 0, 0, g.w, g.h);
-            if (lv.eng->pointer(lv_screen(), im->MouseX - g.win->BorderLeft,
-                                im->MouseY - g.win->BorderTop, LP_MOVE) == LR_DONE)
+            if (lv.eng->pointer(scr, im->MouseX - g.win->BorderLeft,
+                                im->MouseY - g.win->BorderTop, LP_MOVE) == LR_DONE) {
+                t1 = time_ms();
                 lk_show(&lv.out);
+                lv_hover_log(scr, im->MouseX, im->MouseY, t1 - t0, time_ms() - t1, lkc_fills - f0,
+                             lkc_fillpx - fp0, lkc_rows - r0, lkc_showpx - s0);
+            }
         }
         return TRUE;
     }
