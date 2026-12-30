@@ -417,9 +417,9 @@ static ULONG blank_score(const UBYTE *img, ULONG rb, UBYTE planes, ULONG sw, ULO
     return most * 1000 / 1200;
 }
 
-/* ---- the frame chosen, kept (PROGDIR:Cache/<hash>.frame) when it is not
- * the first: the next time the pane shows it straight away, no frames
- * read or decoded (AL1-4: 309 of them). By the file's path, date and
+/* ---- the frame chosen, kept (PROGDIR:Cache/<hash>.frame) when the first
+ * was blank (whichever won, the first too): the next time the pane shows
+ * it straight away, no frames read or decoded (AL1-4: 309 of them). By the file's path, date and
  * size, as the frame counts are; its planes and colours as they were. */
 #define PICK_MAGIC 0x414D4346UL         /* "AMCF" */
 struct PickHead {
@@ -505,7 +505,6 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
 {
     ULONG rb = ((sw + 15) >> 4) << 1, fsz = rb * planes * sh, best, got = 0, fl = 0, bestlit, lit;
     LONG found = -1;                    /* the first frame not blank */
-    BOOL later = FALSE;                 /* a frame after the first kept: to the cache */
     UBYTE *a, *buf[2], *keep, *f = NULL, *cur = NULL, h[12];
     UBYTE cm_now[768];
     UWORD *hist;
@@ -606,7 +605,6 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
                 CopyMem(cur, keep, fsz);
                 CopyMem(cm_now, cm, cmn);
                 *cml = cmn;
-                later = TRUE;
             }
             if (found < 0)
                 found = n;
@@ -623,14 +621,16 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
             CopyMem(cur, keep, fsz);
             CopyMem(cm_now, cm, cmn);
             *cml = cmn;
-            later = TRUE;
         }
     }
     FreeVec(f);
     FreeVec(hist);
     CopyMem(keep, a, fsz);
-    if (later)                              /* not the first: kept for next time */
-        pick_save(fh, path, sw, sh, planes, a, fsz, cm, *cml);
+    /* kept for next time, the first frame too when none after it did
+     * better: else every visit looked through them all again (LSOH:
+     * 48 frames the same as its dark first, 360 decoded, 446 KB read,
+     * 1.6 s each time on Brian's A3000) */
+    pick_save(fh, path, sw, sh, planes, a, fsz, cm, *cml);
     return a;
 }
 
