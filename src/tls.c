@@ -177,6 +177,21 @@ BOOL TLSF(open)(struct TlsLib *t, struct Library *socketbase)
         amb_strlcpy(t->why, "AmiSSL is not installed (amisslmaster.library)", sizeof(t->why));
         return FALSE;
     }
+#ifdef TLS_V6
+    if (AmiSSLMasterBase->lib_Version < 6) {
+        /* AmiSSL 6's cores asked of an AmiSSL 5 master: its 5.12, with
+         * AmiSSL 6.2's core in LIBS:AmiSSL beside it (6.2 installed in a
+         * drawer of its own), stopped Brian's A3000 with an illegal
+         * instruction (#80000004). Only a master of 6 or later is asked. */
+        char m[80];
+        sprintf(m, "amisslmaster.library %ld.%ld is AmiSSL 5's: AmiSSL 6 not tried",
+                (long)AmiSSLMasterBase->lib_Version, (long)AmiSSLMasterBase->lib_Revision);
+        amb_log("https", m);
+        CloseLibrary(AmiSSLMasterBase);
+        amb_strlcpy(t->why, "AmiSSL 6 needs amisslmaster.library 6", sizeof(t->why));
+        return FALSE;
+    }
+#endif
     if (OpenAmiSSLTags(TLS_API,
                        AmiSSL_UsesOpenSSLStructs, FALSE,
                        AmiSSL_InitAmiSSL, TRUE,
