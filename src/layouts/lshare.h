@@ -98,6 +98,10 @@ extern int acc_dir, acc_run;
 
 /* ---- the helpers */
 LONG X(LONG v);
+/* clips kept inside a limit (a hover's places), H->clip's otherwise */
+void ls_limit(LONG x0, LONG y0, LONG x1, LONG y1);
+void ls_limit_none(void);
+void ls_clip(LONG x0, LONG y0, LONG x1, LONG y1);
 LONG Y(LONG v);
 int accel(int dir);
 void background(void);

@@ -45,9 +45,35 @@ int accel(int dir)
 }
 
 /* ---------------------------------------------------------------- the frame of a screen */
+/* The limit every clip is kept inside (ls_limit): a hover drawn again
+ * draws the whole screen as ever, but only the places that change reach
+ * the card */
+static LONG lim_x0, lim_y0, lim_x1 = 0x7fff, lim_y1 = 0x7fff;
+void ls_limit(LONG x0, LONG y0, LONG x1, LONG y1)
+{
+    lim_x0 = x0;
+    lim_y0 = y0;
+    lim_x1 = x1;
+    lim_y1 = y1;
+}
+void ls_limit_none(void)
+{
+    ls_limit(0, 0, 0x7fff, 0x7fff);
+}
+void ls_clip(LONG x0, LONG y0, LONG x1, LONG y1)
+{
+    if (x0 < lim_x0) x0 = lim_x0;
+    if (y0 < lim_y0) y0 = lim_y0;
+    if (x1 > lim_x1) x1 = lim_x1;
+    if (y1 > lim_y1) y1 = lim_y1;
+    if (x1 < x0) x1 = x0;
+    if (y1 < y0) y1 = y0;
+    H->clip((WORD)x0, (WORD)y0, (WORD)x1, (WORD)y1);
+}
+
 void background(void)
 {
-    H->clip(0, 0, W, HT);
+    ls_clip(0, 0, W, HT);
     H->vgrad(0, 0, W, HT, ls_top, ls_bottom);
 }
 
