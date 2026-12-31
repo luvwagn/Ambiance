@@ -258,16 +258,19 @@ struct items {
     int item_depth;             /* the item object being read opened at this depth (0: none) */
     int sub;                    /* that item's member being read: */
     int sub_first;              /* ...its elements seen (Artists, ArtistItems) */
+    int s_audio;                /* MediaStreams: the stream being read is Type Audio */
+    char s_codec[16];           /*   and its Codec */
     struct JfItem it;
 };
-enum { SUB_NONE, SUB_IMAGES, SUB_ARTISTS, SUB_ARTIST_ITEMS, SUB_OTHER };
+enum { SUB_NONE, SUB_IMAGES, SUB_ARTISTS, SUB_ARTIST_ITEMS, SUB_STREAMS, SUB_OTHER };
 
 static void member(struct items *x, const char *name, int kind, const char *text)
 {
     if (kind == JF_OBJ || kind == JF_ARR) {
         x->sub = !strcmp(name, "ImageTags") ? SUB_IMAGES
                  : !strcmp(name, "Artists") ? SUB_ARTISTS
-                 : !strcmp(name, "ArtistItems") ? SUB_ARTIST_ITEMS : SUB_OTHER;
+                 : !strcmp(name, "ArtistItems") ? SUB_ARTIST_ITEMS
+                 : !strcmp(name, "MediaStreams") ? SUB_STREAMS : SUB_OTHER;
         x->sub_first = 0;
         return;
     }
@@ -378,6 +381,15 @@ static int items_val(void *ctx, int depth, const char *name, int kind, const cha
             PUT(x->it.artist, text);
         else if (x->sub == SUB_ARTIST_ITEMS && kind == JF_OBJ)
             x->sub_first++;
+        else if (x->sub == SUB_STREAMS && kind == JF_OBJ) {
+            x->s_audio = 0;             /* a stream: its Type and Codec, in either order */
+            x->s_codec[0] = 0;
+        }
+    } else if (d == 3 && x->sub == SUB_STREAMS && name && kind == JF_STR) {
+        if (!strcmp(name, "Type"))
+            x->s_audio = !strcmp(text, "Audio");
+        else if (!strcmp(name, "Codec"))
+            PUT(x->s_codec, text);
     } else if (d == 3 && x->sub == SUB_ARTIST_ITEMS && x->sub_first == 1 && name &&
                kind == JF_STR) {
         if (!strcmp(name, "Id"))
@@ -396,6 +408,9 @@ static int items_end(void *ctx, int depth, int kind)
         x->n++;
         return x->item ? x->item(x->ctx, &x->it) : 1;
     }
+    if (x->item_depth && depth == x->item_depth + 2 && kind == JF_OBJ && x->sub == SUB_STREAMS &&
+        x->s_audio && !x->it.codec[0])
+        PUT(x->it.codec, x->s_codec);   /* the first audio stream's */
     if (x->item_depth && depth == x->item_depth + 1)
         x->sub = SUB_NONE;
     if (depth == 1 && kind == JF_ARR)

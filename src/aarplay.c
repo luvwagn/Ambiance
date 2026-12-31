@@ -31,7 +31,7 @@ struct Library *AARBase;
  * process has no PROGDIR: of its own) */
 static char elf_path[300];
 
-/* AAR's API: 0.6 or later minor (what ambaudio.elf 0.4 is built for) */
+/* AAR's API: 0.6 or later minor (what ambaudio.elf is built for) */
 #define AAC_API_MINOR 6
 
 struct AacPlay {
@@ -46,6 +46,15 @@ struct AacPlay {
     volatile BOOL *quit;
     ULONG last_move;            /* when PCM last came (ms) */
     struct AacInfo info;
+    ULONG proto;                /* HELLO's protocol version */
+    /* push mode (protocol 5) */
+    const struct AacFeed *feed; /* NULL: the app reads the file itself */
+    ULONG in_w;                 /* our input write count */
+    ULONG seg, seg_start;       /* the segment we fetch, the count it began at */
+    BOOL seg_done;              /* PUSH_END sent for it */
+    BOOL need;                  /* NEED came: need_seg from need_off */
+    ULONG need_seg, need_off;
+    ULONG needs;                /* (statistics) */
 };
 
 static ULONG getw(const AARMessage *m, int i)
@@ -119,7 +128,13 @@ static void on_message(struct AacPlay *p, const AARMessage *m)
 {
     LONG rc;
     switch (getw(m, 0)) {
+    case AMB_A_NEED:
+        p->need = TRUE;         /* answered by push_service, outside the message loop */
+        p->need_seg = getw(m, 1);
+        p->need_off = getw(m, 2);
+        break;
     case AMB_A_HELLO:
+        p->proto = getw(m, 1);
         p->gran = getw(m, 4);
         p->ring_bytes = getw(m, 6);
         memset(&p->ctl, 0, sizeof(p->ctl));
@@ -164,19 +179,98 @@ static void on_message(struct AacPlay *p, const AARMessage *m)
     }
 }
 
+/* ---- push mode: the file's bytes into the app's input ring ---- */
+
+static ULONG ctl_get(struct AacPlay *p, ULONG off)
+{
+    AARSharedAcquire(p->h, &p->ctl, off, 4);
+    return *(volatile ULONG *)((UBYTE *)p->ctl.base + off);
+}
+
+static void ctl_put(struct AacPlay *p, ULONG off, ULONG v)
+{
+    *(volatile ULONG *)((UBYTE *)p->ctl.base + off) = v;
+    AARSharedPublish(p->h, &p->ctl, off, 4);
+}
+
+/* Room in the input ring: from the app's read count, or the segment's start
+ * until it has taken PUSH_AT (ambaudio.h) */
+static ULONG in_room(struct AacPlay *p)
+{
+    ULONG r = ctl_get(p, AMB_CTL_IN_R(p->gran)), used;
+    if ((LONG)(r - p->seg_start) < 0)
+        r = p->seg_start;
+    used = p->in_w - r;
+    return used >= AMB_IN_BYTES ? 0 : AMB_IN_BYTES - used;
+}
+
+/* A NEED answered (the file again from there), then what has come moved
+ * into the input ring, as far as it has room. TRUE if bytes are wanted from
+ * the connection (room, and the fetch not ended). */
+static BOOL push_service(struct AacPlay *p)
+{
+    const struct AacFeed *f = p->feed;
+    UBYTE *ring;
+    ULONG room;
+    if (!f || !p->have_ctl)
+        return FALSE;
+    if (p->need) {
+        BOOL ok;
+        p->need = FALSE;
+        p->needs++;
+        ok = f->from(p->need_off);
+        p->seg = p->need_seg;
+        p->seg_start = p->in_w;
+        p->seg_done = FALSE;
+        send_msg(p->h, AMB_C_PUSH_AT, p->seg, p->need_off, p->in_w, 0, 0);
+        if (!ok) {
+            send_msg(p->h, AMB_C_PUSH_END, p->seg, p->in_w, (ULONG)AAR_E_IO, 0, 0);
+            p->seg_done = TRUE;
+        }
+    }
+    if (p->seg_done)
+        return FALSE;
+    ring = (UBYTE *)p->ctl.base + AMB_CTL_IN_RING(p->gran);
+    while ((room = in_room(p)) > 0) {
+        ULONG pos = p->in_w & (AMB_IN_BYTES - 1), n = AMB_IN_BYTES - pos;
+        LONG got, status = 0;
+        if (n > room)
+            n = room;
+        got = f->take(ring + pos, n, &status);
+        if (got == 0)
+            return TRUE;                /* nothing more yet */
+        if (got < 0) {
+            send_msg(p->h, AMB_C_PUSH_END, p->seg, p->in_w, (ULONG)status, 0, 0);
+            p->seg_done = TRUE;
+            return FALSE;
+        }
+        AARSharedPublish(p->h, &p->ctl, AMB_CTL_IN_RING(p->gran) + pos, (ULONG)got);
+        p->in_w += (ULONG)got;
+        p->last_move = time_ms();       /* the server's bytes coming: not stalled */
+        ctl_put(p, AMB_CTL_IN_W(p->gran), p->in_w);
+    }
+    return FALSE;                       /* full: the app reads first */
+}
+
 /* One wait: the serve stepped, the app's messages taken, idle given the
- * caller's signals. FALSE: the app has gone. */
+ * caller's signals; in push mode the connection's bytes passed on too.
+ * FALSE: the app has gone. */
 static BOOL step(struct AacPlay *p)
 {
     AARMessage m;
     ULONG mask = aar_serve_sigmask(p->s), got;
     LONG rc;
-    got = Wait(mask | p->extra | SIGBREAKF_CTRL_C);
+    BOOL bytes = push_service(p);
+    if (p->feed)
+        got = p->feed->wait(mask | p->extra | SIGBREAKF_CTRL_C, bytes);
+    else
+        got = Wait(mask | p->extra | SIGBREAKF_CTRL_C);
     if ((got & p->extra) && p->idle)
         p->idle(got & p->extra);
     rc = aar_serve_step(p->s, got & mask);
     while (AARGetMessage(p->h, &m) == AAR_OK)
         on_message(p, &m);
+    push_service(p);
     if (rc != AAR_SERVE_CONTINUE) {
         p->gone = TRUE;
         return FALSE;
@@ -194,13 +288,35 @@ static void why_status(LONG st, char *err, LONG max)
         amb_strlcpy(err, "The ARM could not decode this AAC", max);
     else if (st == AAR_E_NOENT)
         amb_strlcpy(err, "The ARM could not find the file", max);
+    else if (st == AAR_E_IO)
+        amb_strlcpy(err, "The server stopped sending the file", max);
     else
         snprintf(err, max, "The ARM could not open the file (%ld)", (long)st);
 }
 
+static struct AacPlay *open_any(const char *path, const struct AacFeed *feed, ULONG size,
+                                ULONG start_ms, ULONG div, BOOL mono, struct AacInfo *info,
+                                ULONG extra, void (*idle)(ULONG got), volatile BOOL *quit,
+                                char *err, LONG errmax);
+
 struct AacPlay *aac_open(const char *path, ULONG start_ms, ULONG div, BOOL mono, struct AacInfo *info,
                          ULONG extra, void (*idle)(ULONG got), volatile BOOL *quit, char *err,
                          LONG errmax)
+{
+    return open_any(path, NULL, 0, start_ms, div, mono, info, extra, idle, quit, err, errmax);
+}
+
+struct AacPlay *aac_open_push(const struct AacFeed *feed, ULONG size, ULONG start_ms, ULONG div,
+                              BOOL mono, struct AacInfo *info, ULONG extra, void (*idle)(ULONG got),
+                              volatile BOOL *quit, char *err, LONG errmax)
+{
+    return open_any(NULL, feed, size, start_ms, div, mono, info, extra, idle, quit, err, errmax);
+}
+
+static struct AacPlay *open_any(const char *path, const struct AacFeed *feed, ULONG size,
+                                ULONG start_ms, ULONG div, BOOL mono, struct AacInfo *info,
+                                ULONG extra, void (*idle)(ULONG got), volatile BOOL *quit,
+                                char *err, LONG errmax)
 {
     static const char *argv[1] = { "ambaudio" };
     struct AacPlay *p;
@@ -254,17 +370,44 @@ struct AacPlay *aac_open(const char *path, ULONG start_ms, ULONG div, BOOL mono,
             goto bad;
         }
     }
-    len = strlen(path);
-    if (len >= AMB_REQ_BYTES) {
-        amb_strlcpy(err, "The file's name is too long for the ARM", errmax);
-        goto bad;
+    if (feed) {
+        AARMessage m;
+        ULONG w[8];
+        if (p->proto < 5) {
+            amb_strlcpy(err, "A server's AAC needs ambaudio.elf 0.5 or later", errmax);
+            goto bad;
+        }
+        /* the input count goes on from where the app's read count is */
+        p->feed = feed;
+        p->in_w = ctl_get(p, AMB_CTL_IN_R(p->gran));
+        p->seg = 0;
+        p->seg_start = p->in_w;
+        p->seg_done = FALSE;
+        ctl_put(p, AMB_CTL_IN_W(p->gran), p->in_w);
+        memset(w, 0, sizeof(w));
+        w[0] = AMB_C_OPEN;
+        w[2] = start_ms;
+        w[3] = AMB_OPEN_FORMAT | AMB_OPEN_PUSH;
+        w[4] = div;
+        w[5] = fmt;
+        w[6] = p->in_w;
+        w[7] = size;
+        memcpy(m.bytes, w, 32);
+        AARSendMessage(p->h, &m);
+    } else {
+        len = strlen(path);
+        if (len >= AMB_REQ_BYTES) {
+            amb_strlcpy(err, "The file's name is too long for the ARM", errmax);
+            goto bad;
+        }
+        CopyMem((APTR)path, (UBYTE *)p->ctl.base + AMB_CTL_REQ(p->gran), len + 1);
+        AARSharedPublish(p->h, &p->ctl, AMB_CTL_REQ(p->gran), AMB_REQ_BYTES);
+        send_msg(p->h, AMB_C_OPEN, len, start_ms, AMB_OPEN_FORMAT, div, fmt);
     }
-    CopyMem((APTR)path, (UBYTE *)p->ctl.base + AMB_CTL_REQ(p->gran), len + 1);
-    AARSharedPublish(p->h, &p->ctl, AMB_CTL_REQ(p->gran), AMB_REQ_BYTES);
-    send_msg(p->h, AMB_C_OPEN, len, start_ms, AMB_OPEN_FORMAT, div, fmt);
     t0 = time_ms();
     while (!p->opened) {
-        if (*quit || time_ms() - t0 > 15000 || !step(p)) {
+        /* (a server's file: its index may be at its end, fetched first) */
+        if (*quit || time_ms() - t0 > (feed ? 30000UL : 15000UL) || !step(p)) {
             if (!*quit)
                 amb_strlcpy(err, "ambaudio.elf did not open the file", errmax);
             goto bad;
@@ -333,7 +476,8 @@ LONG aac_read(struct AacPlay *p, UBYTE *dst, ULONG max, char *err, LONG errmax)
             return -1;
         }
         if (time_ms() - p->last_move > 10000) {
-            amb_strlcpy(err, "The card's ARM stopped sending sound", errmax);
+            amb_strlcpy(err, p->feed ? "The server stopped sending the file"
+                                     : "The card's ARM stopped sending sound", errmax);
             return -1;
         }
         step(p);
@@ -351,6 +495,7 @@ void aac_close(struct AacPlay *p)
         p->quit = &never;
         p->idle = NULL;
         p->extra = 0;
+        p->feed = NULL;                 /* no more fetching while it quits */
         send_msg(p->h, AMB_C_QUIT, 0, 0, 0, 0, 0);
         while (!p->gone && time_ms() - t0 < 2000)
             step(p);

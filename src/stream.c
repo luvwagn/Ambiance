@@ -1497,6 +1497,10 @@ static void ping_url(const char *url)
 }
 
 /* Connected to the stream (redirects and playlists followed). */
+static LONG open_status;            /* the last response's status (200, 206...) */
+static BOOL aac_ctype;              /* its Content-Type was AAC's (MP4, M4A, AAC) */
+static BOOL aac_ok;                 /* aar.library and ambaudio.elf (caps: st_can_aac) */
+
 static BOOL open_stream(void)
 {
     static char url[2048], path[2048], req[2600];
@@ -1557,6 +1561,7 @@ static BOOL open_stream(void)
             fail(st.quit ? "Stopped" : "The request could not be sent");
             return FALSE;
         }
+        aac_ctype = FALSE;
         if (!(status = read_headers(hdr, sizeof(hdr)))) {
             fail(st.err[0] ? st.err : st.finite ? "The server sent no answer we understand"
                                     : "The station sent no answer we understand");
@@ -1578,6 +1583,7 @@ static BOOL open_stream(void)
             hop--;
             continue;
         }
+        open_status = status;
         if (status != 200 && !(status == 206 && st.range_from)) {
             sprintf(v, _("%s answered %ld"), st.finite ? _("The server") : _("The station"), (long)status);
             fail(v);
@@ -1625,8 +1631,11 @@ static BOOL open_stream(void)
                 sock_close();
                 continue;
             }
+            /* a server's AAC, as stored, where the ZZ9000's ARM decodes it */
+            aac_ctype = st.finite && aac_ok &&
+                        (strstr(v, "mp4") || strstr(v, "aac") || strstr(v, "m4a") || strstr(v, "m4b"));
             if (!strstr(v, "mpeg") && !strstr(v, "mp3") && !strstr(v, "octet") &&
-                !(st.finite && strstr(v, "flac"))) {
+                !(st.finite && strstr(v, "flac")) && !aac_ctype) {
                 sprintf(req, _("%s sends %s, not MP3"), st.finite ? _("The server") : _("The station"), v);
                 fail(req);
                 return FALSE;
@@ -2356,7 +2365,6 @@ out:
  * ARM by ambaudio.elf (aarplay.c): it reads the file itself, its PCM comes
  * back already at Paula's rate (halved on the ARM) and as many channels as
  * Paula plays here, 16-bit, into the FIFO as FLAC's does. */
-static BOOL aac_ok;                         /* aar.library and ambaudio.elf (caps) */
 static char aac_err[160];
 
 void st_can_aac(BOOL on)
@@ -2400,6 +2408,115 @@ static LONG aac_frames(APTR ctx, WORD *buf, LONG frames)
 }
 
 /* An AAC track, start to end (from st.skip_ms in, for a seek) */
+/* ---- a server's AAC (push mode): the connection's bytes for the ARM, as it
+ * asks for them (aarplay.c), the same connection code as everything else */
+static ULONG aacf_pos;              /* the file offset of the next byte taken */
+static BOOL aacf_end;
+static LONG aacf_status;
+
+static LONG aacf_take(UBYTE *dst, ULONG max, LONG *status)
+{
+    LONG r;
+    if (st.nb_pos < st.nb_len) {
+        ULONG k = st.nb_len - st.nb_pos;    /* what came with the headers, first */
+        if (k > max)
+            k = max;
+        CopyMem(st.nb + st.nb_pos, dst, k);
+        st.nb_pos += k;
+        aacf_pos += k;
+        return (LONG)k;
+    }
+    if (aacf_end) {
+        *status = aacf_status;
+        return -1;
+    }
+    if (st.sock < 0) {
+        r = -1;
+    } else if (st_ssl) {
+        r = tls_read(&st_tls, st_ssl, dst, (LONG)max);
+        if (r == TLS_WANT_READ || r == TLS_WANT_WRITE)
+            return 0;
+    } else {
+        r = recv(st.sock, dst, (LONG)max, 0);
+        if (r < 0 && Errno() == EWOULDBLOCK)
+            return 0;
+    }
+    if (r > 0) {
+        aacf_pos += (ULONG)r;
+        return r;
+    }
+    /* closed: the file's end, unless it said it was longer */
+    aacf_end = TRUE;
+    aacf_status = r == 0 && (!st.clen || aacf_pos >= st.clen) ? 0 : AAC_FEED_FAILED;
+    if (aacf_status) {
+        char m[120];
+        sprintf(m, "the server stopped sending at byte %lu of %lu", (unsigned long)aacf_pos,
+                (unsigned long)st.clen);
+        amb_log("track", m);
+    }
+    *status = aacf_status;
+    return -1;
+}
+
+static ULONG aacf_wait(ULONG sigs, BOOL bytes)
+{
+    fd_set fs;
+    struct timeval tv;
+    ULONG got = sigs;
+    LONG r;
+    if (bytes && (st.nb_pos < st.nb_len || (st_ssl && tls_pending(&st_tls, st_ssl) > 0)))
+        return SetSignal(0, 0) & sigs;      /* bytes here already: no waiting */
+    if (!bytes || aacf_end || st.sock < 0)
+        return Wait(sigs);
+    FD_ZERO(&fs);
+    FD_SET(st.sock, &fs);
+    tv.tv_sec = 0;
+    tv.tv_usec = 100000;
+    {
+        ULONG t = time_ms();
+        r = WaitSelect(st.sock + 1, &fs, NULL, NULL, &tv, &got);
+        slept_ms += time_ms() - t;
+    }
+    if (r < 0)
+        got = SetSignal(0, 0) & sigs;
+    return got;
+}
+
+static BOOL aacf_from(ULONG offset)
+{
+    char m[100];
+    sock_close();
+    st.nb_pos = st.nb_len = 0;
+    st.range_from = offset;
+    aacf_end = FALSE;
+    aacf_status = 0;
+    aacf_pos = offset;
+    sprintf(m, "the ARM asked for the file from byte %lu", (unsigned long)offset);
+    amb_log("track", m);
+    if (!open_stream())
+        return FALSE;
+    if (offset && open_status == 200) {
+        /* the server sent it from its start (no Range): read up to there */
+        ULONG left = offset;
+        amb_log("track", "the server sent the whole file again: reading up to there");
+        while (left) {
+            ULONG k = st.nb_len - st.nb_pos;
+            if (!k) {
+                if (!net_more())
+                    return FALSE;
+                continue;
+            }
+            if (k > left)
+                k = left;
+            st.nb_pos += k;
+            left -= k;
+        }
+    }
+    return TRUE;
+}
+
+static const struct AacFeed aac_feed = { aacf_take, aacf_wait, aacf_from };
+
 static void aac_play(void)
 {
     struct AacPlay *p;
@@ -2412,8 +2529,18 @@ static void aac_play(void)
     while (div < 4 && (LONG)(48000 / div) > fmax)
         div *= 2;                           /* the ARM halves: 48 kHz to 24, 44.1 to 22.05 */
     aac_err[0] = 0;
-    p = aac_open(st.url, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle, &st.quit, aac_err,
-                 sizeof(aac_err));
+    if (st.local) {
+        p = aac_open(st.url, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle, &st.quit, aac_err,
+                     sizeof(aac_err));
+    } else {
+        /* a server's file, its connection open at the start (st.nb holds
+         * what came with the headers) */
+        aacf_pos = 0;
+        aacf_end = FALSE;
+        aacf_status = 0;
+        p = aac_open_push(&aac_feed, st.clen, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle,
+                          &st.quit, aac_err, sizeof(aac_err));
+    }
     if (!p) {
         if (!st.quit)
             fail(aac_err[0] ? aac_err : "AAC could not be played");
@@ -2428,13 +2555,18 @@ static void aac_play(void)
     st.dec_freq = in.rate;
     st.dec_channels = mono ? 1 : 2;
     {
-        char m[360], u[200];
+        /* a server's URL without its query: Plex's carries the sign-in token,
+         * Jellyfin's its key, which stay out of the log */
+        char m[400], u[200], *q;
         amb_strlcpy(u, st.url, sizeof(u));
+        if ((q = strchr(u, '?')))
+            *q = 0;
         sprintf(m, "%s: AAC %ld Hz, %ld channel%s, %ld kbit/s, decoded on the card's ARM at %ld Hz %s "
-                   "(started in %lu ms%s)",
+                   "(started in %lu ms%s%s)",
                 u, (long)in.src_rate, (long)in.src_channels, in.src_channels == 1 ? "" : "s",
                 (long)(in.bitrate / 1000), (long)in.rate, mono ? "mono" : "stereo",
-                (unsigned long)(time_ms() - t0), st.skip_ms ? ", from the time asked" : "");
+                (unsigned long)(time_ms() - t0), st.skip_ms ? ", from the time asked" : "",
+                st.local ? "" : ", its bytes from the server");
         amb_log("track", m);
     }
     st.state = ST_BUFFERING;
@@ -5799,6 +5931,10 @@ static void playback_main(void)
             swv_run();                      /* MPEG-1 or MPEG-2 by the CPU */
         else
             video_run();                    /* MPEG on the ZZ9000 */
+        goto out;
+    }
+    if (!st.local && st.finite && aac_ok && !st.range_from && (aac_ctype || is_aac())) {
+        aac_play();                         /* a server's AAC, as stored: on the ZZ9000's ARM */
         goto out;
     }
     if (st.finite && !skip_id3()) {

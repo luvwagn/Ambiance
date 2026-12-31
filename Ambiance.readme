@@ -75,7 +75,9 @@ Music (Plex)
 - Plex converts each track to an MP3 this Amiga can decode: 22 kHz mono
   on a 68020/030, 24 kHz stereo on a 68040/060, at a higher bitrate on a
   fast one. On a fast Amiga with flacdec.library, MP3 and FLAC tracks
-  play as stored. Plain HTTP on your own network: no AmiSSL needed.
+  play as stored; with a ZZ9000 (firmware and drivers 3.0), AAC tracks
+  too, decoded on the card's ARM (Jellyfin's likewise). Plain HTTP on
+  your own network: no AmiSSL needed.
 - Servers are found on the network by the Plex platform's own discovery (GDM).
   With AmiSSL 5 or 6, sign in at plex.tv by a code entered at plex.tv/link on
   a phone or computer: no token to copy, and your account's servers are listed
@@ -418,6 +420,10 @@ History
        faster than real time on the card) and brought to Paula's rate
        there, then played through Paula or AHI like any track. About >
        System information says whether AAC can be played.
+       Plex's and Jellyfin's AAC tracks play as stored there too (no
+       longer converted to MP3 by the server): Ambiance fetches the file
+       and hands its bytes to the ARM as it asks for them (ambaudio.elf
+       0.5), seeking included.
 0.9.8  Settings > Sound: Paula's low-pass filter on or off (the power
        LED dims with it off); greyed with AHI, which has its own.
        With an MHI driver the page says that MP3 plays through the

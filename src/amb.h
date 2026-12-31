@@ -1328,6 +1328,7 @@ struct PlexConf {
     BOOL on;                    /* Settings > Plex */
     UWORD cpu;                  /* caps.cpu (plex_load) */
     BOOL flac;                  /* flacdec.library installed: FLAC plays as stored too */
+    BOOL aac;                   /* the ZZ9000's ARM decodes AAC (caps.ambaudio): as stored too */
     BOOL mhi;                   /* MP3 by an MHI driver: no decoding here, any quality */
     BOOL mp3_card;              /* MP3 by the ZZ9000 SDK's mpega.library: on the card, any quality */
     BOOL jpeg_card;             /* JPEG read by the ZZ9000's datatype: covers and photos as JPEG */

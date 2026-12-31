@@ -56,6 +56,8 @@ static void esc(FILE *o, const char *s)
     }
 }
 
+extern struct JfItem jf_k3[3];
+
 static int row(void *ctx, const struct JfItem *it)
 {
     FILE *o = ctx;
@@ -233,10 +235,38 @@ int main(int argc, char **argv)
                   !strcmp(a[1].title, "English - AC3 - 5.1"),
               "audio streams' fields");
     }
+    /* a track's codec (fields=MediaStreams): its first audio stream's,
+     * Type before or after Codec; none sent: "" */
+    {
+        char b[] = "{\"Items\":["
+                   "{\"Name\":\"t1\",\"Container\":\"m4a\",\"MediaStreams\":["
+                   "{\"Codec\":\"mjpeg\",\"Type\":\"EmbeddedImage\",\"Index\":1},"
+                   "{\"Codec\":\"alac\",\"Type\":\"Audio\",\"Tags\":{\"x\":\"y\"}}],\"Type\":\"Audio\"},"
+                   "{\"Name\":\"t2\",\"Container\":\"m4a\",\"MediaStreams\":["
+                   "{\"Type\":\"Audio\",\"Codec\":\"aac\"},{\"Type\":\"Audio\",\"Codec\":\"mp3\"}]},"
+                   "{\"Name\":\"t3\",\"Container\":\"flac\"}]}";
+        int n3 = 0;
+        int keep3(void *ctx, const struct JfItem *i2);
+        CHECK(jf_items(b, strlen(b), keep3, &n3, NULL) == 3, "codecs: three tracks");
+        CHECK(!strcmp(jf_k3[0].codec, "alac") && !strcmp(jf_k3[0].container, "m4a") &&
+                  !strcmp(jf_k3[0].type, "Audio"), "codec: ALAC in an .m4a (after its picture)");
+        CHECK(!strcmp(jf_k3[1].codec, "aac"), "codec: the first audio stream's (Type first)");
+        CHECK(!jf_k3[2].codec[0] && !strcmp(jf_k3[2].container, "flac"), "codec: none sent");
+    }
     printf(fails ? "jf_host: %d failed\n" : "jf_host: all passed\n", fails);
     free(exp);
     free(got);
     return fails != 0;
+}
+
+struct JfItem jf_k3[3];
+
+int keep3(void *ctx, const struct JfItem *i2)
+{
+    int *n = ctx;
+    if (*n < 3)
+        memcpy(&jf_k3[(*n)++], i2, sizeof(*i2));
+    return 1;
 }
 
 int got1(void *ctx, const struct JfItem *i2)

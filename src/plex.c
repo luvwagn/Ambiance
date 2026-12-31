@@ -345,6 +345,22 @@ ULONG plex_track_byte(const struct Item *it, ULONG from_ms)
     return (size / 1000) * (from_ms / 10) / (total / 10000);
 }
 
+/* AAC by its codec: Plex's audioCodec, Jellyfin's audio stream's Codec (or,
+ * where it was not said, its container: "aac" is ADTS; an .m4a or .mp4 may
+ * hold ALAC, so those stay converted) */
+static BOOL is_aac_codec(const char *c)
+{
+    return !amb_stricmp(c, "aac");
+}
+
+/* Played as stored: MP3; FLAC with flacdec.library; AAC where the ZZ9000's
+ * ARM decodes it (its bytes fetched here and handed to it: push mode) */
+static BOOL as_stored(const char *codec)
+{
+    return !amb_stricmp(codec, "mp3") || (plex.flac && !amb_stricmp(codec, "flac")) ||
+           (plex.aac && is_aac_codec(codec));
+}
+
 /* A track is played converted by the server (see the top). */
 BOOL plex_converts(const struct Item *it)
 {
@@ -353,8 +369,10 @@ BOOL plex_converts(const struct Item *it)
     radio_field(it, 5, key, sizeof(key));
     if (!key[0])
         return FALSE;
-    if (amb_stricmp(codec, "mp3") && !(plex.flac && !amb_stricmp(codec, "flac")))
-        return TRUE;                        /* MP3, and FLAC with flacdec.library, as stored */
+    if (!as_stored(codec))
+        return TRUE;                        /* MP3, FLAC, AAC as stored (above) */
+    if (plex.aac && is_aac_codec(codec))
+        return plex.convert;                /* the ARM decodes it, however fast the Amiga */
     if ((plex.mhi || plex.mp3_card) && !amb_stricmp(codec, "mp3"))
         return plex.convert;                /* MHI or the ZZ9000 decodes it, however fast the Amiga */
     return plex.convert || plex_tier() < 2;     /* a slower Amiga: always converted */
@@ -557,8 +575,7 @@ static void flush_track(struct fill *x)
         x->full = TRUE;
         return;
     }
-    if (amb_stricmp(x->t_codec, "mp3") && !(plex.flac && !amb_stricmp(x->t_codec, "flac")) &&
-        !x->t_key[0])
+    if (!as_stored(x->t_codec) && !x->t_key[0])
         it->flags |= ITEM_DISABLED;         /* not playable as stored, and no key to convert it by */
     x->added++;
 }
