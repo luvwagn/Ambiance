@@ -28,6 +28,7 @@ struct Caps {
     UWORD kick, kick_rev; /* ROM: exec version, SysBase->SoftVer */
     UWORD wb, wb_rev;     /* version.library on disk, 0 if absent */
     BOOL  aga, ecs, pal, ehb, rtg, net, mp3_mhi, mp3_mpega, amissl, ahi, flacdec;
+    BOOL  ambaudio;     /* AAC decoded on the ZZ9000's ARM: aar.library, Libs/ambaudio.elf (aarplay.c) */
     UBYTE zz9000;       /* the ZZ9000 card: 0 none, 2 on Zorro II, 3 on Zorro III */
     BOOL  mpega_zz;     /* mpega.library is the ZZ9000 SDK's: MP3 decoded on the card */
     UWORD zz_rev;       /* zz9k.library 2's revision, 0 not opened (zz_probe) */
@@ -662,7 +663,8 @@ UBYTE *unpack_buffer(UBYTE *buf, ULONG *len, char *packer, LONG pmax, const char
 /* Folders of modules (mods.c): IT_DIR and IT_MOD rows. */
 LONG songs_read_dir(const char *dir, struct ItemList *out);  /* folders with music, music files */
 const char *song_format(const char *path);
-void songs_can_play(BOOL mp3, BOOL flac);   /* what the lists show (caps) */
+void songs_can_play(BOOL mp3, BOOL flac, BOOL aac);   /* what the lists show (caps) */
+BOOL song_is_aac_name(const char *path);              /* .m4a .m4b .aac .mp4 */
 BOOL song_name_ok(const char *name);        /* a music file's name, of a kind played */
 /* songinfo.c: what a music file holds */
 struct SongInfo {
@@ -851,6 +853,8 @@ struct StInfo {
     BOOL flac;                      /* FLAC, decoded here by flacdec.library */
 };
 void st_set_buffer(int level);
+/* AAC files play (ambaudio.elf on the ZZ9000's ARM: caps.ambaudio) */
+void st_can_aac(BOOL on);
 void st_use_ahi(BOOL on);                  /* Settings > Sound: AHI for streams */
 BOOL st_secure(void);           /* the stream playing came over HTTPS */
 void st_use_https(BOOL on);     /* https: streams played (Settings > Networking > HTTPS, AmiSSL) */

@@ -418,6 +418,18 @@ flacdec.library, 충분히 빠름
 MSG_748668C9
   Plex: FLAC을 여기서 MP3로 변환
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+ZZ9000의 ARM에서 디코딩 (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+ZZ9000 펌웨어와 드라이버 3.0이 필요함
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+ZZ9000이 필요함
+; needs a ZZ9000
 MSG_72380C4A
 모듈 플레이어: %ld개 (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)

@@ -129,12 +129,13 @@ LONG mods_read_dir(const char *dir, struct ItemList *out)
  * music somewhere inside, and the files Ambiance plays (MP3 with
  * mpega.library, FLAC with flacdec.library, WAV, AIFF and 8SVX always),
  * folders first, by name. */
-static BOOL can_mp3 = TRUE, can_flac = TRUE;
+static BOOL can_mp3 = TRUE, can_flac = TRUE, can_aac = FALSE;
 
-void songs_can_play(BOOL mp3, BOOL flac)
+void songs_can_play(BOOL mp3, BOOL flac, BOOL aac)
 {
     can_mp3 = mp3;
     can_flac = flac;
+    can_aac = aac;
 }
 
 BOOL song_name_ok(const char *name)
@@ -142,6 +143,8 @@ BOOL song_name_ok(const char *name)
     if (name[0] == '.')
         return FALSE;
     return (can_mp3 && amb_ends_with(name, ".mp3")) || (can_flac && amb_ends_with(name, ".flac")) ||
+           (can_aac && (amb_ends_with(name, ".m4a") || amb_ends_with(name, ".m4b") ||
+                        amb_ends_with(name, ".aac"))) ||
            amb_ends_with(name, ".wav") || amb_ends_with(name, ".aif") || amb_ends_with(name, ".aiff") ||
            amb_ends_with(name, ".aifc") || amb_ends_with(name, ".8svx") || amb_ends_with(name, ".svx");
 }
@@ -274,10 +277,18 @@ LONG songs_read_dir(const char *dir, struct ItemList *out)
     return out->count;
 }
 
+/* An AAC file's name: .m4a, .m4b (books), .aac (ADTS), .mp4 (sound only) */
+BOOL song_is_aac_name(const char *path)
+{
+    return amb_ends_with(path, ".m4a") || amb_ends_with(path, ".m4b") || amb_ends_with(path, ".aac") ||
+           amb_ends_with(path, ".mp4");
+}
+
 /* A music file's format, for Now Playing: "FLAC", "MP3". */
 const char *song_format(const char *path)
 {
     return amb_ends_with(path, ".flac") ? "FLAC" : amb_ends_with(path, ".wav") ? "WAV"
+           : song_is_aac_name(path) ? "AAC"
            : amb_ends_with(path, ".8svx") || amb_ends_with(path, ".svx") ? "8SVX"
            : amb_ends_with(path, ".aif") || amb_ends_with(path, ".aiff") || amb_ends_with(path, ".aifc")
              ? "AIFF" : "MP3";

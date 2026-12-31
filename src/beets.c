@@ -26,7 +26,7 @@
  * the first track's path from each of its folders down until a file is
  * there; the rest are mapped the same way. A path with characters Latin-1
  * lacks cannot be reached through the emulator's shared folder, and is left
- * out, as are formats Ambiance cannot play (WMA, AAC).
+ * out, as are formats Ambiance cannot play (WMA; AAC without a ZZ9000's ARM).
  *
  * Pages are opened by their path (IT_DIR, so the folder machinery opens
  * them): "beets:" the menu, "beets:artists", "beets:albums",

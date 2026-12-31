@@ -177,6 +177,15 @@ contains dr_flac by David Reid, public domain or MIT-0
 (https://github.com/mackron/dr_libs). Ambiance uses only its published
 interface (five functions) and carries none of its files.
 
+AAC (Music files and beets, on an Amiga with a ZZ9000) is decoded on the
+card's ARM by ambaudio.elf (Libs/ambaudio.elf), a separate program that
+aar.library runs there: FAAD2 2.11.2 (c) 2003-2005 M. Bakker, Nero AG and
+the FAAD2 authors, GPL-2.0-or-later, inside ambaudio (c) 2026 Brian King,
+GPL-3.0-or-later; its source is at https://github.com/luvwagn/aarambaudio
+(Licences/ambaudio.txt). Ambiance runs it and serves its file reads with
+the client side of AAR, the Amiga ARM Runtime (c) BlitterStudio, MIT
+(https://github.com/BlitterStudio/aar, extras/aar, Licences/AAR.txt).
+
 Radio's station lists come from radio-browser.info, a free directory of
 internet radio stations kept by its community (https://www.radio-browser.info).
 

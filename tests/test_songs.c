@@ -31,7 +31,7 @@ int main(void)
     LONG i, n;
     BOOL artist = FALSE, empty = FALSE, pics = FALSE, loose = FALSE, band = FALSE;
 
-    songs_can_play(TRUE, TRUE);
+    songs_can_play(TRUE, TRUE, FALSE);
     check("mp3 read", song_info("Songs:Artist/Album/01 song.mp3", &si, art, sizeof(art), TRUE));
     printf("  mp3: '%s' '%s' '%s' %s track %s, %lu Hz %lu ch %lu kbit/s %lu ms, art %s\n",
            si.title, si.artist, si.album, si.year, si.track, si.rate, si.channels, si.kbps, si.ms,
@@ -188,11 +188,22 @@ int main(void)
     n = songs_read_dir("Songs:Loose", &l);
     check("wav, aiff, 8svx listed", n == 3);
     list_free(&l);
-    songs_can_play(TRUE, FALSE);
+    songs_can_play(TRUE, FALSE, FALSE);
     list_init(&l);
     n = songs_read_dir("Songs:Artist", &l);
     check("no flacdec: a folder of FLAC left out", n == 1);
     list_free(&l);
+    list_init(&l);
+    n = songs_read_dir("Songs:Aac", &l);
+    check("no ZZ9000's ARM: AAC files left out", n == 0);
+    list_free(&l);
+    songs_can_play(TRUE, TRUE, TRUE);
+    list_init(&l);
+    n = songs_read_dir("Songs:Aac", &l);
+    check("with the ZZ9000's ARM: .m4a, .m4b, .aac listed", n == 3);
+    list_free(&l);
+    check("AAC's format", !strcmp(song_format("Songs:Aac/a.m4a"), "AAC") &&
+                          !strcmp(song_format("Songs:Aac/c.aac"), "AAC"));
     printf(fails ? "%d FAILED\n" : "all song tests passed\n", fails);
     return fails ? 20 : 0;
 }

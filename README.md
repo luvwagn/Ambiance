@@ -129,6 +129,7 @@ Credits for the code, fonts and libraries Ambiance uses are under
   instead of setting a token by hand, and your account's servers are
   listed too.
 - **Music files:** MP3, FLAC, WAV, AIFF and 8SVX files on the Amiga
+  (AAC too, `.m4a` and `.aac`, on an Amiga with a ZZ9000: see below)
   itself, under Music next to Plex: the `MUSIC:` assign if you have one,
   and up to eight folders chosen in Settings > Folders > Music. Only
   folders with music somewhere inside are listed (in a folder of more than
@@ -330,6 +331,7 @@ Credits for the code, fonts and libraries Ambiance uses are under
 | **For Games and Demos** | Amiga Game Selector 3 (Ambiance finds it through the `AGS:` assign), or iGame's list (its `gameslist.csv`) with WHDLoad; to install WHDLoad from Games, xadmaster.library or LhA in C: |
 | **For Radio and Plex** | A running TCP/IP stack (bsdsocket.library: Roadshow, for example, or an emulator's) |
 | **For MP3 and FLAC** | Nothing more for MP3 (Ambiance's own `ambmpega.library` is in its `Libs`, with `ambmpega060.library` for a 68060); [flacdec.library](https://aminet.net/package/util/libs/flacdec) for FLAC (its 68060 build on a 68060). Whether this Amiga is fast enough for FLAC is measured at each start and shown in About > System information |
+| **For AAC** | A ZZ9000 with BlitterStudio's firmware and drivers 3.0 (`aar.library`): AAC (`.m4a`, `.m4b`, `.aac`, and AAC tracks in a beets library) is decoded on the card's ARM by `Libs/ambaudio.elf`, which is in the archive, and played through Paula or AHI. Without them AAC files are not listed |
 | **Optional** | EaglePlayer/DeliTracker players, modplug.library and xfdmaster.library for more module formats; picture datatypes for the formats you have; AHI for a sound card; AmiSSL 5 for HTTPS (secure radio stations, signing in at plex.tv) |
 
 Radio, Plex and music files can play through AHI (16-bit, at AHI's own
@@ -535,7 +537,11 @@ and Now Playing's spectrum analyser is HippoPlayer's (`src/vis.c`, its FFT
 `src/hfft.s`; MIT, © 2017 Kari-Pekka Koljonen). FLAC is decoded by flacdec.library
 (© 2026 Renaud Schweingruber, with dr_flac by David Reid, public domain or
 MIT-0) where it is installed; it is not included, as it may only be passed
-on in its own archive. [CREDITS.txt](CREDITS.txt) has the details.
+on in its own archive. AAC is decoded on a ZZ9000's ARM by `ambaudio.elf`
+(FAAD2 2.11.2, GPL; its source at
+[luvwagn/aarambaudio](https://github.com/luvwagn/aarambaudio)), run through
+the card's `aar.library` with AAR's MIT client (`extras/aar`, © BlitterStudio).
+[CREDITS.txt](CREDITS.txt) has the details.
 
 MPEG-1 and MPEG-2 video without a ZZ9000 (files, transport streams and
 DVDs) is decoded by `mpegv.library` 2, a project of its own (`extras/mpegv`,

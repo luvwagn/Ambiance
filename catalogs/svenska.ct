@@ -418,6 +418,18 @@ flacdec.library, tillräckligt snabb
 MSG_748668C9
   Plex: FLAC konverteras till MP3 här
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+avkodas på ZZ9000:s ARM (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+kräver ZZ9000:s firmware och drivrutiner 3.0
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+kräver ett ZZ9000
+; needs a ZZ9000
 MSG_72380C4A
 Modulspelare: %ld (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)

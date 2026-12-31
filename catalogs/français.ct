@@ -418,6 +418,18 @@ flacdec.library, assez rapide
 MSG_748668C9
   Plex : FLAC converti en MP3 ici
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+décodé sur l'ARM de la ZZ9000 (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+nécessite le firmware et les pilotes 3.0 de la ZZ9000
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+nécessite une ZZ9000
+; needs a ZZ9000
 MSG_72380C4A
 Lecteurs de modules : %ld (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)

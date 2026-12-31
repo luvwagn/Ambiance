@@ -40,6 +40,7 @@
 #include <proto/mpegv.h>
 #include "vprobe.h"
 #include "dvdplay.h"
+#include "aarplay.h"
 #include "spu.h"
 #include "video.h"
 #include <libraries/ac3.h>
@@ -2209,6 +2210,7 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
         frames = 1024;
     if (prebuf > FIFO_N / 2)
         prebuf = FIFO_N / 2;
+    st.quiet = FALSE;
     while (!st.quit) {
         LONG n, i;
         ULONG o;
@@ -2229,6 +2231,7 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
                 st.state = ST_PLAYING;      /* shorter than the prebuffer: it plays now */
                 out_start();
             }
+            st.quiet = TRUE;                /* (the last half short: the end, no dropout) */
             break;                          /* the end: what is left plays out */
         }
         o = st.f_in;
@@ -2318,6 +2321,101 @@ out:
         FLACDecClose(dec);
     CloseLibrary(FLACDecBase);
     FLACDecBase = NULL;
+}
+
+/* ---------------------------------------------------------- AAC
+ * An AAC file here (M4A, ADTS: beets' and Music's) decoded on the ZZ9000's
+ * ARM by ambaudio.elf (aarplay.c): it reads the file itself, its PCM comes
+ * back already at Paula's rate (halved on the ARM) and as many channels as
+ * Paula plays here, 16-bit, into the FIFO as FLAC's does. */
+static BOOL aac_ok;                         /* aar.library and ambaudio.elf (caps) */
+static char aac_err[160];
+
+void st_can_aac(BOOL on)
+{
+    aac_ok = on;
+}
+
+/* An MP4/M4A ('ftyp' after the box's size) or ADTS (two frame marks) file */
+static BOOL is_aac(void)
+{
+    const UBYTE *b;
+    while (st.nb_len - st.nb_pos < 12)
+        if (!net_more())
+            break;
+    if (st.nb_len - st.nb_pos < 8)
+        return FALSE;
+    b = (const UBYTE *)st.nb + st.nb_pos;
+    if (!memcmp(b + 4, "ftyp", 4))
+        return TRUE;
+    return b[0] == 0xff && (b[1] & 0xf6) == 0xf0 && song_is_aac_name(st.url);
+}
+
+/* While aarplay waits for the ARM: Paula's (or AHI's) wants met */
+static void aac_idle(ULONG got)
+{
+    if (got & (1UL << st.sig))
+        SetSignal(1UL << st.sig, 1UL << st.sig);    /* serve() takes it */
+    serve();
+}
+
+static LONG aac_frames(APTR ctx, WORD *buf, LONG frames)
+{
+    LONG fb = (LONG)st.dec_channels * 2, n;
+    n = aac_read((struct AacPlay *)ctx, (UBYTE *)buf, (ULONG)(frames * fb), aac_err, sizeof(aac_err));
+    if (n < 0) {
+        amb_strlcpy(st.err, aac_err, sizeof(st.err));
+        return 0;
+    }
+    return n / fb;
+}
+
+/* An AAC track, start to end (from st.skip_ms in, for a seek) */
+static void aac_play(void)
+{
+    struct AacPlay *p;
+    struct AacInfo in;
+    ULONG div = 1, t0 = time_ms();
+    LONG fmax = st.cpu >= 40 ? (st.ahi ? 48000 : 28000) : st.cpu >= 30 ? 24000 : 12000;
+    BOOL mono = st.cpu < 40;
+    while (div < 4 && (LONG)(48000 / div) > fmax)
+        div *= 2;                           /* the ARM halves: 48 kHz to 24, 44.1 to 22.05 */
+    aac_err[0] = 0;
+    p = aac_open(st.url, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle, &st.quit, aac_err,
+                 sizeof(aac_err));
+    if (!p) {
+        if (!st.quit)
+            fail(aac_err[0] ? aac_err : "AAC could not be played");
+        return;
+    }
+    st.freq = in.src_rate;
+    st.channels = in.src_channels;
+    if (in.len_ms)
+        st.len_ms = in.len_ms;
+    if (in.bitrate)
+        st.bitrate = (LONG)(in.bitrate / 1000);
+    st.dec_freq = in.rate;
+    st.dec_channels = mono ? 1 : 2;
+    {
+        char m[360], u[200];
+        amb_strlcpy(u, st.url, sizeof(u));
+        sprintf(m, "%s: AAC %ld Hz, %ld channel%s, %ld kbit/s, decoded on the card's ARM at %ld Hz %s "
+                   "(started in %lu ms%s)",
+                u, (long)in.src_rate, (long)in.src_channels, in.src_channels == 1 ? "" : "s",
+                (long)(in.bitrate / 1000), (long)in.rate, mono ? "mono" : "stereo",
+                (unsigned long)(time_ms() - t0), st.skip_ms ? ", from the time asked" : "");
+        amb_log("track", m);
+    }
+    st.state = ST_BUFFERING;
+    pcm_loop(aac_frames, p, (UWORD)st.dec_channels, 1, mono);
+    aac_close(p);
+    {
+        char m[200];
+        sprintf(m, "%.60s: AAC played for %lu s, %lu dropout%s, to %s%s", log_name(),
+                (unsigned long)((time_ms() - t0) / 1000), (unsigned long)st.underruns,
+                st.underruns == 1 ? "" : "s", st.ahi ? "AHI" : "Paula", st.quit ? " (stopped)" : "");
+        amb_log("track", m);
+    }
 }
 
 /* ---- WAV, AIFF and 8SVX (music files here): their samples as they are
@@ -5682,6 +5780,13 @@ static void playback_main(void)
     }
     if (st.local && is_pcm()) {
         pcm_play();                         /* WAV, AIFF, 8SVX: as stored */
+        goto out;
+    }
+    if (st.local && st.finite && is_aac()) {
+        if (aac_ok)
+            aac_play();                     /* AAC: decoded on the ZZ9000's ARM */
+        else
+            fail("AAC plays only with a ZZ9000's ARM (firmware 3.0, aar.library)");
         goto out;
     }
     if (mhi_driver[0]) {

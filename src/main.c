@@ -4,6 +4,7 @@
  */
 #include "zz9k.h"
 #include "amb.h"
+#include "aarplay.h"
 #include "radiocsv.h"
 #include "plexxml.h"
 #include "jfjson.h"
@@ -1502,6 +1503,11 @@ static void build_sysinfo(struct Page *p)
     text_line(p, line);
     if (caps.flacdec && plex_tier() < 2)
         text_line(p, _("  Plex: FLAC converted to MP3 here"));
+    /* AAC: only where the ZZ9000's ARM decodes it (aarplay.c) */
+    sprintf(line, _("AAC: %s"), caps.ambaudio ? _("decoded on the ZZ9000's ARM (ambaudio.elf)")
+                                : caps.zz9000 ? _("needs the ZZ9000's firmware and drivers 3.0")
+                                : _("needs a ZZ9000"));
+    text_line(p, line);
     if (ep_installed())
         sprintf(line, _("Module players: %ld (EaglePlayer, DeliTracker)"), (long)ep_players());
     else
@@ -6548,6 +6554,34 @@ static void flac_slow_check(void)
     amb_log("track", "FLAC: dropouts - this Amiga cannot decode it in time");
     set_msg(np_local() ? _("This Amiga is too slow to decode FLAC smoothly")
                        : _("Too slow for FLAC: try Request lower quality audio"));
+}
+
+/* For testing without anyone at the Amiga, with Debug's log on only:
+ * ENV:Ambiance/TestPlay names a music file to play as if chosen from a
+ * list, and ENV:Ambiance/TestQuit the seconds after which Ambiance quits.
+ * Both are read once and deleted. */
+static ULONG test_quit_at;
+
+static void test_start(void)
+{
+    char path[300], buf[16], err[200], m[400];
+    if (!amb_log_path())
+        return;
+    if (GetVar((CONST_STRPTR)"Ambiance/TestQuit", (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+        DeleteVar((CONST_STRPTR)"Ambiance/TestQuit", GVF_GLOBAL_ONLY);
+        test_quit_at = time_ms() + (ULONG)amb_num(buf) * 1000;
+        if (!test_quit_at)
+            test_quit_at = 1;
+    }
+    if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
+        return;
+    DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
+    err[0] = 0;
+    if (mp_load_track(path, (const char *)FilePart((STRPTR)path), "test", song_format(path), 0,
+                      plex_decoder_cpu(), 0, 0, err, sizeof(err)))
+        mp_play(err, sizeof(err));
+    sprintf(m, "TestPlay %.180s: %.200s", path, err[0] ? err : "started");
+    amb_log("test", m);
 }
 
 static void np_tick(void)
@@ -14697,7 +14731,16 @@ static int app_main(void)
     }
     load_sound_out();
     load_folders();
-    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec);   /* what music lists show */
+    {
+        /* AAC: decoded on the ZZ9000's ARM by ambaudio.elf, where the card
+         * runs AAR apps (aarplay.c) */
+        char why[200];
+        caps.ambaudio = caps.zz9000 && aac_probe(why, sizeof(why));
+        if (caps.zz9000)
+            amb_log("aac", why);
+    }
+    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec, caps.ambaudio);  /* what music lists show */
+    st_can_aac(caps.ambaudio);
     load_net_if();                  /* after: the interface's address, toward the server */
     load_radio_settings();
     ags_init(&ags);
@@ -14788,7 +14831,12 @@ static int app_main(void)
         note_style();
     }
 
+    test_start();                   /* (Debug only: ENV:Ambiance/TestPlay, TestQuit) */
     while (running) {
+        if (test_quit_at && (LONG)(time_ms() - test_quit_at) >= 0) {
+            amb_log("test", "TestQuit's time: quitting");
+            break;
+        }
         if (gfx_close_asked)
             break;                  /* the window's close gadget (the viewer saw it, say) */
         np_menu_sync();             /* (the menu's Now playing entry) */
