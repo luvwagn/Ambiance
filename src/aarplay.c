@@ -34,6 +34,9 @@ static char elf_path[300];
 /* AAR's API: 0.6 or later minor (what ambaudio.elf is built for) */
 #define AAC_API_MINOR 6
 
+/* The app kept for the next track (aac_keep), the playback process's */
+static struct AacPlay *kept;
+
 struct AacPlay {
     AARHandle *h;
     aar_serve *s;
@@ -328,6 +331,24 @@ static struct AacPlay *open_any(const char *path, const struct AacFeed *feed, UL
         amb_strlcpy(err, "AAC needs ambaudio.elf in Ambiance's Libs drawer", errmax);
         return NULL;
     }
+    if ((p = kept) && !p->gone) {
+        /* the app still loaded from the track before (gapless): this one
+         * opened in it, its ring's count going on */
+        kept = NULL;
+        p->opened = p->ended = FALSE;
+        p->status = 0;
+        p->final = p->start = 0;
+        memset(&p->info, 0, sizeof(p->info));
+        p->feed = NULL;
+        p->need = p->seg_done = FALSE;
+        p->needs = 0;
+        p->extra = extra;
+        p->idle = idle;
+        p->quit = quit;
+        p->fb = AMB_FMT_FRAME_BYTES(fmt);
+        goto loaded;
+    }
+    aac_release();                          /* (one gone: given back) */
     if (!(p = AllocVec(sizeof(*p), MEMF_ANY | MEMF_CLEAR))) {
         amb_strlcpy(err, "Not enough memory for AAC", errmax);
         return NULL;
@@ -370,6 +391,7 @@ static struct AacPlay *open_any(const char *path, const struct AacFeed *feed, UL
             goto bad;
         }
     }
+loaded:
     if (feed) {
         AARMessage m;
         ULONG w[8];
@@ -492,9 +514,7 @@ void aac_close(struct AacPlay *p)
         ULONG t0 = time_ms();
         volatile BOOL never = FALSE;
         volatile BOOL *q = p->quit;
-        p->quit = &never;
-        p->idle = NULL;
-        p->extra = 0;
+        p->quit = &never;               /* (idle still called: the output served meanwhile) */
         p->feed = NULL;                 /* no more fetching while it quits */
         send_msg(p->h, AMB_C_QUIT, 0, 0, 0, 0, 0);
         while (!p->gone && time_ms() - t0 < 2000)
@@ -519,4 +539,24 @@ void aac_close(struct AacPlay *p)
         CloseLibrary(AARBase);
     AARBase = NULL;
     FreeVec(p);
+}
+
+/* Gapless: the app kept loaded after a track played to its end, for the
+ * next track of a list (the same playback process), which opens in it
+ * without loading it again (about 0.3 s on an A3000). */
+void aac_keep(struct AacPlay *p)
+{
+    if (kept && kept != p)
+        aac_close(kept);
+    kept = p;
+}
+
+/* The app kept (if any) quit and given back: the playback process's end,
+ * or a track that is not AAC on the ARM. */
+void aac_release(void)
+{
+    struct AacPlay *p = kept;
+    kept = NULL;
+    if (p)
+        aac_close(p);
 }

@@ -5672,6 +5672,14 @@ static const char *plex_tag(const struct Item *it)
 /* Load playlist entry idx and play it; FALSE (and why, in msg) if not. */
 static BOOL np_start_now(LONG idx);
 static BOOL np_no_play;             /* np_start_now: loaded only, not played (a resume) */
+/* Gapless (st_wants_next): the list's next track given to the stream as
+ * the one playing has been read to its end, and made the one playing
+ * (np_start_now, np_moving) when the output reaches it (st_track_seq) */
+static BOOL np_moving;              /* np_start_now: the stream already plays it */
+static LONG np_nx_idx = -1;         /* the one given (-1 none) */
+static ULONG np_nx_serial;          /* ...while mp_serial() was this */
+static ULONG np_seq;                /* st_track_seq() as last seen */
+static ULONG np_list_serial;        /* mp_serial() of what the list started (or a seek) */
 static ULONG np_resume_ms;          /* loaded at the start, stopped: Play goes on from here */
 static ULONG np_resume_total, np_resume_size;  /* (a track's length and file, then) */
 
@@ -5764,8 +5772,13 @@ static BOOL np_start_now(LONG idx)
             const char *d = ms;
             while (*d >= '0' && *d <= '9')
                 v = v * 10 + (*d++ - '0');
-            ok_track = mp_load_track(url, it->label, by, plex_tag(it), v, plex_decoder_cpu(), 0, 0, err,
-                                     sizeof(err));
+            if (np_moving) {
+                mp_track_moved(url, it->label, by, plex_tag(it), v);
+                ok_track = TRUE;
+            } else {
+                ok_track = mp_load_track(url, it->label, by, plex_tag(it), v, plex_decoder_cpu(), 0, 0,
+                                         err, sizeof(err));
+            }
         }
         if (!ok_track) {
             busy_end(FALSE);
@@ -5789,9 +5802,12 @@ static BOOL np_start_now(LONG idx)
         } else {
             amb_strlcpy(by, np.folder, sizeof(by));
         }
-        if (!mp_load_track(it->path, si.title[0] ? si.title : it->label, by,
-                           song_format(it->path), 0, plex_decoder_cpu(), 0, 0, err,
-                           sizeof(err))) {
+        if (np_moving) {
+            mp_track_moved(it->path, si.title[0] ? si.title : it->label, by, song_format(it->path),
+                           0);
+        } else if (!mp_load_track(it->path, si.title[0] ? si.title : it->label, by,
+                                  song_format(it->path), 0, plex_decoder_cpu(), 0, 0, err,
+                                  sizeof(err))) {
             busy_end(FALSE);
             np.idx = idx;
             set_msg(err);
@@ -5825,15 +5841,19 @@ static BOOL np_start_now(LONG idx)
     np.ended_seen = FALSE;
     np.seek_due = 0;
     np.fail_due = 0;
-    if (np_no_play) {
-        np_mark_lists(FALSE);               /* (loaded, stopped: Now playing's row shows it) */
+    if (np_no_play || np_moving) {
+        np_mark_lists(FALSE);               /* (loaded, stopped: Now playing's row shows it;
+                                             * gapless: playing already) */
+        np_list_serial = mp_serial();
         return TRUE;
     }
+    np_nx_idx = -1;
     if (!mp_play(err, sizeof(err))) {
         set_msg(err);
         np_mark_lists(FALSE);
         return FALSE;
     }
+    np_list_serial = mp_serial();
     np_mark_lists(FALSE);
     return TRUE;
 }
@@ -5927,6 +5947,8 @@ static void np_track_from(LONG idx, ULONG ms, ULONG total, ULONG size, const cha
                            plex_decoder_cpu(), ms, at, err, sizeof(err)) ||
             !mp_play(err, sizeof(err)))
             set_msg(err);
+        else
+            np_list_serial = mp_serial();   /* (its list's still: gapless on from it) */
         return;
     }
     plex_track_url(it, caps.cpu, ms, url, sizeof(url));
@@ -5942,6 +5964,7 @@ static void np_track_from(LONG idx, ULONG ms, ULONG total, ULONG size, const cha
         set_msg(err);
         return;
     }
+    np_list_serial = mp_serial();
     if (np_on() && np.w)
         np_soft_redraw();
 }
@@ -6591,6 +6614,45 @@ static void test_start(void)
             test_seek_to = (ULONG)amb_num(c + 1) * 1000;
         }
     }
+    {
+        /* TestList: entries split by ';' made the playlist, the first
+         * played (gapless from one to the next): a file's path; a Plex
+         * part's key (/library/parts/..., as stored); or C and a Plex
+         * track's key (C/library/metadata/..., the server's conversion) */
+        static char lst[1600];
+        if (GetVar((CONST_STRPTR)"Ambiance/TestList", (STRPTR)lst, sizeof(lst), GVF_GLOBAL_ONLY) > 0) {
+            char *e = lst, *n;
+            DeleteVar((CONST_STRPTR)"Ambiance/TestList", GVF_GLOBAL_ONLY);
+            test_ran = TRUE;
+            if (np.list.pool)
+                list_free(&np.list);
+            list_init(&np.list);
+            np.idx = -1;
+            amb_strlcpy(np.folder, "TestList", sizeof(np.folder));
+            for (; e && *e; e = n) {
+                char f[1100], lab[40];
+                const char *x;
+                if ((n = strchr(e, ';')))
+                    *n++ = 0;
+                sprintf(lab, "Test %ld", (long)np.list.count + 1);
+                if (!strncmp(e, "/library/", 9) || !strncmp(e, "C/library/", 10)) {
+                    BOOL conv = *e == 'C';
+                    x = strrchr(e, '.');
+                    sprintf(f, "%.300s\t%s\t0\ttest\tTestList\t%.300s\t0\t0\t0\t\t0\t\t",
+                            conv ? "-" : e, conv ? "alac" : x && !amb_stricmp(x, ".m4a") ? "aac"
+                                                    : x && !amb_stricmp(x, ".flac") ? "flac" : "mp3",
+                            conv ? e + 1 : "");
+                    list_add(&np.list, lab, f, "", IT_PLEXTRACK);
+                } else {
+                    list_add(&np.list, (const char *)FilePart((STRPTR)e), e, "", IT_SONG);
+                }
+            }
+            sprintf(m, "TestList: %ld entries, the first %s", (long)np.list.count,
+                    np.list.count && np_start(0) ? "started" : "not started");
+            amb_log("test", m);
+            return;
+        }
+    }
     if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
         return;
     DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
@@ -6620,6 +6682,63 @@ static void test_start(void)
         mp_play(err, sizeof(err));
     sprintf(m, "TestPlay %.180s: %.200s", path, err[0] ? err : "started");
     amb_log("test", m);
+}
+
+/* Gapless: the stream asks for the list's next track (this one read to
+ * its end): its address if it can follow on (a file here or a server's
+ * track, not after a seek elsewhere or a test's file; MHI's MP3 not), else
+ * none, and it starts as tracks do. Looping: this one again. */
+static void np_give_next(void)
+{
+    static char url[2048];
+    const char *u = NULL;
+    LONG idx = play_loop ? np.idx : np.idx + 1;
+    if (np.list.pool && np.idx >= 0 && idx < np.list.count && mp_serial() == np_list_serial &&
+        !(amb_log_path() && GetVar((CONST_STRPTR)"Ambiance/TestNoGapless", (STRPTR)url, 4,
+                                   GVF_GLOBAL_ONLY) > 0)) {   /* (Debug: as before, to compare) */
+        struct Item *it = &np.list.items[idx];
+        if (it->kind == IT_SONG && it->path && it->path[0] &&
+            !(st_mhi() && !strcmp(song_format(it->path), "MP3"))) {
+            u = it->path;
+        } else if (it->kind == IT_PLEXTRACK && !(it->flags & ITEM_DISABLED) &&
+                   !(st_mhi() && !strcmp(plex_tag(it), "MP3"))) {
+            plex_track_url(it, caps.cpu, 0, url, sizeof(url));
+            u = url;
+        }
+    }
+    if (u && st_give_next(u)) {
+        char m[160];
+        np_nx_idx = idx;
+        np_nx_serial = mp_serial();
+        sprintf(m, "gapless: next %.120s", np.list.items[idx].label);
+        amb_log("music", m);
+        return;
+    }
+    st_give_next(NULL);
+}
+
+/* Gapless: the next track given is heard: the one playing, as if started
+ * (its names, cover, list marks), the stream going on. */
+static void np_next_heard(void)
+{
+    LONG idx = np_nx_idx;
+    BOOL was = np_on() && np.w;
+    np_nx_idx = -1;
+    if (!np.list.pool || idx < 0 || idx >= np.list.count)
+        return;
+    np.seeked = FALSE;
+    busy_was_shown = FALSE;
+    np_moving = TRUE;
+    np_start_now(idx);
+    np_moving = FALSE;
+    if (was && np.w && !busy_was_shown)
+        np_soft_redraw();                   /* track to track: what changed, over itself */
+    else if (np_on()) {
+        draw_pane(TRUE);
+        draw_footer();
+    } else {
+        np_mark_lists(TRUE);                /* the list on screen: its playing mark moves */
+    }
 }
 
 static void np_tick(void)
@@ -6653,6 +6772,15 @@ static void np_tick(void)
             ui->np_rate();
         }
     }
+    if (st_track_seq() != np_seq) {
+        /* gapless: the next track given is heard now */
+        np_seq = st_track_seq();
+        if (np_nx_idx >= 0 && mp_is_track() && mp_running() && mp_serial() == np_nx_serial)
+            np_next_heard();
+        np_nx_idx = -1;
+    }
+    if (mp_is_track() && mp_running() && st_wants_next())
+        np_give_next();                     /* gapless: this one read to its end */
     if (mp_is_track() && mp_running() && mp_ended()) {
         /* a track played to its end (or failed): the next in its list */
         BOOL failed = st_state() == ST_FAILED;
@@ -14897,8 +15025,10 @@ static int app_main(void)
             char m[160], err[100];
             test_seek_at = 0;
             err[0] = 0;
-            if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(),
-                              test_seek_to, 0, err, sizeof(err)))
+            if (!test_path[0] && mp_is_track() && np.list.pool && np.idx >= 0)
+                np_seek_track(test_seek_to, 0);     /* (TestList's: as its seek bar does) */
+            else if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(),
+                                   test_seek_to, 0, err, sizeof(err)))
                 mp_play(err, sizeof(err));
             sprintf(m, "TestSeek: to %lu s: %.100s", (unsigned long)(test_seek_to / 1000),
                     err[0] ? err : "started");

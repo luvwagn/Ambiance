@@ -417,6 +417,16 @@ Not there yet
 
 History
 -------
+1.0.0  Gapless: the tracks of an album (a folder's music files, a Plex or
+       Jellyfin album or playlist) follow one another without a pause.
+       As a track's last bytes are read the next one is opened and
+       decoded into the same buffer while Paula or AHI play on; before,
+       each track stopped the sound and buffered again (0.3 s between
+       MP3 tracks, 0.6 s between AAC ones on a 68060 with a ZZ9000).
+       AAC's app stays loaded on the ZZ9000's ARM from one track to the
+       next. Two tracks at different rates (44.1 and 48 kHz) restart the
+       sound at the new rate, a pause of about a tenth of a second; an
+       MHI driver's MP3 and videos start as before.
 0.9.9  AAC: .m4a, .m4b and .aac files, and a beets library's AAC tracks,
        play on an Amiga with a ZZ9000 and its firmware and drivers 3.0:
        decoded on the card's ARM (Libs/ambaudio.elf, about 22 times

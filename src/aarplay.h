@@ -70,4 +70,10 @@ LONG aac_read(struct AacPlay *p, UBYTE *dst, ULONG max, char *err, LONG errmax);
 /* The app asked to quit, served until it has, everything given back. */
 void aac_close(struct AacPlay *p);
 
+/* Gapless: p kept loaded after its track (instead of aac_close), the next
+ * aac_open or aac_open_push of this process opening in it; aac_release
+ * quits it (the process's end, or a track not for the ARM). */
+void aac_keep(struct AacPlay *p);
+void aac_release(void);
+
 #endif

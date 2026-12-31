@@ -772,6 +772,8 @@ BOOL mp_is_stream(void);            /* a station, or a track (also mp_is_track) 
 BOOL mp_load_track(const char *url, const char *title, const char *by, const char *tag,
                    ULONG total_ms, UWORD cpu, ULONG from_ms, ULONG range_from, char *err,
                    LONG errmax);
+void mp_track_moved(const char *url, const char *title, const char *by, const char *tag,
+                    ULONG total_ms);   /* gapless: the next track heard */
 BOOL mp_is_track(void);
 const char *mp_track_by(void);
 int mp_meter_count(void);
@@ -945,6 +947,9 @@ int st_channels(void);
 const char *st_error(void);
 const char *st_title(void);         /* what plays now (ICY StreamTitle) */
 ULONG st_title_seq(void);
+BOOL st_wants_next(void);            /* gapless: a list's next track asked for */
+BOOL st_give_next(const char *url); /*   ...its address, NULL none */
+ULONG st_track_seq(void);           /*   bumped as the next one is heard */
 void st_info(struct StInfo *i);
 ULONG st_avg_kbps(void);              /* mixed modules only */
 
