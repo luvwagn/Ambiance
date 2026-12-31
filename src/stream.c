@@ -465,7 +465,8 @@ typedef char access_size_check[sizeof(MPEGA_ACCESS) == 16 ? 1 : -1];
 static struct {
     /* set before the process starts, then its */
     char url[2048];                 /* a Plex conversion's is long */
-    struct Process *proc;
+    struct Process *proc;           /* NULL once it has gone (it clears it, under Forbid) */
+    volatile BOOL alive;            /* set before it starts, cleared as it goes */
     volatile BOOL quit;
     volatile BYTE sig;              /* the process's: Paula wants a half */
     /* the connection (the process's) */
@@ -5958,6 +5959,7 @@ out:
         FreeSignal(s);
     st.sig = -1;
     Forbid();                               /* gone before st_stop goes on */
+    st.alive = FALSE;
     st.proc = NULL;
 }
 
@@ -6037,13 +6039,26 @@ BOOL st_start(const char *url, UWORD master, UWORD cpu, BOOL finite, ULONG range
     }
     st.state = ST_CONNECTING;
     st.cpu = cpu;
-    st.proc = CreateNewProcTags(NP_Entry, (ULONG)playback_main, NP_Name, (ULONG)"Ambiance playback",
-                                NP_Priority, 3, NP_StackSize, 65536, NP_WindowPtr, (ULONG)-1,
-                                TAG_DONE);
-    if (!st.proc) {
-        st_stop();
-        amb_strlcpy(err, _("Could not start the background playback process"), errmax);
-        return FALSE;
+    /* It runs above the UI's priority, so it may have run, failed and gone
+     * (clearing st.proc) before CreateNewProcTags returns here: its pointer
+     * is kept only if it is still alive, or st_stop would wait for a
+     * process that has gone (a refused AAC file read from RAM:, 30 Dec). */
+    {
+        struct Process *p;
+        st.alive = TRUE;
+        p = CreateNewProcTags(NP_Entry, (ULONG)playback_main, NP_Name, (ULONG)"Ambiance playback",
+                              NP_Priority, 3, NP_StackSize, 65536, NP_WindowPtr, (ULONG)-1, TAG_DONE);
+        Forbid();
+        if (!p)
+            st.alive = FALSE;
+        else if (st.alive)
+            st.proc = p;
+        Permit();
+        if (!p) {
+            st_stop();
+            amb_strlcpy(err, _("Could not start the background playback process"), errmax);
+            return FALSE;
+        }
     }
     return TRUE;
 }
