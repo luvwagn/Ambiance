@@ -425,6 +425,27 @@ History
        so going between Workbench and Ambiance needs no mode change.
        Built with GCC 16.2-rc28; JPEG decoding has one build for the
        68060 and one for the 68020 to 68040.
+       RTG, measured on a 68060 at 50 MHz with a ZZ9000: in Showcase a
+       hover redraws only what changed (440 ms down to 18 ms), and a
+       whole screen keeps its background on the card (440 to 60 ms).
+       Double buffering is on unless switched off: Now playing and the
+       level meters change at the vertical blank, without tearing. The
+       meters follow the sound as it is heard, rising quickly and
+       falling smoothly. The picture viewer stays double buffered on
+       RTG, so a slideshow steps without tearing or a flickering bar.
+       Settings > Display: Menu labels (Automatic, Always, Never); by
+       default the menu shows its icons only.
+       Videos: an animation's preview shows at once, its frames counted
+       after it. Previews made smaller in true colour take a third of
+       the time, and one made smaller by a line or two is not filtered
+       (1.1 s down to 0.06 s for a 320 x 256 animation on the 68060).
+       ZZ9000: a JPEG shown at its own size in the viewer is decoded on
+       the card too, as larger ones already were (the 68060 took up to
+       2.6 s for one).
+       Fixed: Settings > Networking could crash (#80000004); AmiSSL 6 is
+       used only with amisslmaster.library 6 or later; Plex's "Request
+       lower quality audio" can be changed when the ZZ9000 or an MHI
+       driver decodes MP3.
 0.9.7  Jellyfin: music, photos and films from a Jellyfin server on your
        network, beside Plex. Films are made MPEG by the server and
        streamed as they play, nothing kept on the Amiga: MPEG-2 up to
