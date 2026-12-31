@@ -424,12 +424,15 @@ AAC: %s
 MSG_7EC95B42
 avkodas på ZZ9000:s ARM (ambaudio.elf)
 ; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_386DEE08
+avkodas av 680x0 (ambaac.library)
+; decoded by the 680x0 (ambaac.library)
 MSG_6CD82B08
 kräver ZZ9000:s firmware och drivrutiner 3.0
 ; needs the ZZ9000's firmware and drivers 3.0
-MSG_636B05AE
-kräver ett ZZ9000
-; needs a ZZ9000
+MSG_34363CB3
+kräver ett ZZ9000 eller en snabbare 680x0
+; needs a ZZ9000, or a faster 680x0
 MSG_72380C4A
 Modulspelare: %ld (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)
@@ -2200,6 +2203,9 @@ Stationen skickade oss vidare för många gånger
 MSG_5B0AAE77
 Strömmen kunde inte avkodas
 ; The stream could not be decoded
+MSG_37716B63
+Den här Amigans 680x0 är för långsam för den här AAC-filen
+; This Amiga's 680x0 is too slow for this AAC file
 MSG_10039953
 Bara musikfiler på den här Amigan spelas som WAV, AIFF eller 8SVX
 ; Only music files on this Amiga play as WAV, AIFF or 8SVX

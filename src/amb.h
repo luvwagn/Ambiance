@@ -29,6 +29,7 @@ struct Caps {
     UWORD wb, wb_rev;     /* version.library on disk, 0 if absent */
     BOOL  aga, ecs, pal, ehb, rtg, net, mp3_mhi, mp3_mpega, amissl, ahi, flacdec;
     BOOL  ambaudio;     /* AAC decoded on the ZZ9000's ARM: aar.library, Libs/ambaudio.elf (aarplay.c) */
+    BOOL  aac68k;       /* else AAC decoded by the 680x0, fast enough here (aac68k.c) */
     UBYTE zz9000;       /* the ZZ9000 card: 0 none, 2 on Zorro II, 3 on Zorro III */
     BOOL  mpega_zz;     /* mpega.library is the ZZ9000 SDK's: MP3 decoded on the card */
     UWORD zz_rev;       /* zz9k.library 2's revision, 0 not opened (zz_probe) */
@@ -855,6 +856,7 @@ struct StInfo {
 void st_set_buffer(int level);
 /* AAC files play (ambaudio.elf on the ZZ9000's ARM: caps.ambaudio) */
 void st_can_aac(BOOL on);
+void st_can_aac68k(BOOL on);                    /* AAC by the 680x0 (aac68k.c) */
 void st_set_emulator(BOOL on);                  /* UAE: its AHI driver allowed */
 BOOL st_ahi_mode_ok(char *why, LONG max);       /* AHI's Music unit can play here */
 void st_use_ahi(BOOL on);                  /* Settings > Sound: AHI for streams */

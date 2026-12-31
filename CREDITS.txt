@@ -186,6 +186,14 @@ GPL-3.0-or-later; its source is at https://github.com/luvwagn/aarambaudio
 the client side of AAR, the Amiga ARM Runtime (c) BlitterStudio, MIT
 (https://github.com/BlitterStudio/aar, extras/aar, Licences/AAR.txt).
 
+Without a ZZ9000, AAC is decoded by the 680x0 itself, where it keeps up,
+through ambaac.library and ambaacfpu.library (Libs/; opened at run time,
+nothing of them linked into Ambiance): the same FAAD2 2.11.2, unchanged,
+GPL-2.0-or-later (Licences/FAAD2.txt), with ambaudio's track reader, (c)
+2026 Brian King, GPL-3.0-or-later (Licences/ambaac.library.txt); their
+source is at https://github.com/luvwagn/aac.library. The libraries' start-up
+is libnix's (public domain).
+
 Radio's station lists come from radio-browser.info, a free directory of
 internet radio stations kept by its community (https://www.radio-browser.info).
 

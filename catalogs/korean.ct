@@ -424,12 +424,15 @@ AAC: %s
 MSG_7EC95B42
 ZZ9000의 ARM에서 디코딩 (ambaudio.elf)
 ; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_386DEE08
+680x0이 디코딩 (ambaac.library)
+; decoded by the 680x0 (ambaac.library)
 MSG_6CD82B08
 ZZ9000 펌웨어와 드라이버 3.0이 필요함
 ; needs the ZZ9000's firmware and drivers 3.0
-MSG_636B05AE
-ZZ9000이 필요함
-; needs a ZZ9000
+MSG_34363CB3
+ZZ9000 또는 더 빠른 680x0이 필요함
+; needs a ZZ9000, or a faster 680x0
 MSG_72380C4A
 모듈 플레이어: %ld개 (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)
@@ -2200,6 +2203,9 @@ MSG_53CE943A
 MSG_5B0AAE77
 스트림을 디코딩할 수 없습니다
 ; The stream could not be decoded
+MSG_37716B63
+이 Amiga의 680x0은 이 AAC 파일에는 너무 느립니다
+; This Amiga's 680x0 is too slow for this AAC file
 MSG_10039953
 이 Amiga의 음악 파일만 WAV, AIFF, 8SVX로 재생됩니다
 ; Only music files on this Amiga play as WAV, AIFF or 8SVX

@@ -38,6 +38,12 @@ jobs:
         echo /opt/gcc-rc28/bin >> "$GITHUB_PATH"
         /opt/gcc-rc28/bin/m68k-amigaos-gcc --version | head -1
 
+    - name: faad (the reference decoder the 68k AAC library's tests compare with)
+      run: |
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq faad >/dev/null
+        faad -h 2>&1 | head -1 || true
+
     - name: Build program and LHA
       run: make all
 
