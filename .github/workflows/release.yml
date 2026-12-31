@@ -60,6 +60,11 @@ jobs:
           fi
           echo "FULL_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
+      - name: faad (the reference decoder the 68k AAC library's tests compare with)
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq faad >/dev/null
+
       - name: Build all artifacts
         run: make all FULL_VERSION="$FULL_VERSION" && make test FULL_VERSION="$FULL_VERSION"
 
