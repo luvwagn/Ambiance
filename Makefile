@@ -449,7 +449,7 @@ build/ptrpath: tools/ptrpath/ptrpath.c
 	@$(CC) -O2 -m68020-60 -noixemul -Wall -Wno-pointer-sign -s -o $@ $< -lamiga
 ptrpath: build/ptrpath
 
-test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
+test: check-formats check-syscalls check-libs catalogs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
 	@rm -rf build/vt && mkdir -p build/vt
