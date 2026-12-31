@@ -115,6 +115,8 @@ struct PicInfo {
     char  cls[24];              /* the class that read it: "warpjpeg"... ("" ilbm.c) */
     UWORD frames;               /* an IFF ANIM's frames (ilbm.c), 0 for a picture */
     ULONG ms;                   /* ...and how long they play */
+    UBYTE uncounted;            /* an ANIM whose frames were not counted (ilbm_thumb_quick):
+                                 * ilbm_anim_count's to do */
 };
 struct Gfx {
     struct Screen   *scr;
@@ -356,6 +358,13 @@ void thumb_times(ULONG *read, ULONG *cells, ULONG *cut, ULONG *map);  /* the las
  * try the datatype then. */
 struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole, LONG maxcol,
                          struct PicInfo *pi);
+/* ...an ANIM's frame not held up by counting its frames when they are not
+ * known yet (pi->uncounted set): the count is ilbm_anim_count's, after */
+struct Thumb *ilbm_thumb_quick(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                               LONG maxcol, struct PicInfo *pi);
+/* An ANIM's frames and how long they play, counted (and kept) if not known;
+ * FALSE: not an ANIM, or *cancel set meanwhile */
+BOOL ilbm_anim_count(const char *path, ULONG *frames, ULONG *ms, volatile UBYTE *cancel);
 BOOL ilbm_is_anim(const char *path);
 /* an ANIM's frame count and length, kept in PROGDIR:Cache/Animations (ilbm.c) */
 BOOL anim_fact_get(BPTR fh, const char *path, ULONG *frames, ULONG *ms);
@@ -1011,7 +1020,7 @@ BOOL ep_levels(UBYTE *hit, UBYTE *vol, struct EpVoice *v, UBYTE *trig);
  * entries, read off the UI's back. The UI owns the job; it comes back marked done. */
 #define LJ_FACTS 24
 enum { LJ_ENTRY = 1, LJ_PICTURE, LJ_PICFOLDER, LJ_SHOT, LJ_FOLDER, LJ_PICDIR, LJ_WRITE, LJ_SONG,
-       LJ_QUIT };              /* LJ_SONG: a music file's (or folder's) details, picture in first */
+       LJ_QUIT, LJ_ANIMCOUNT };    /* LJ_ANIMCOUNT: an ANIM's frames counted, into info */              /* LJ_SONG: a music file's (or folder's) details, picture in first */
 enum { SHOT_AGS = 1, SHOT_FILE, SHOT_FOLDER, SHOT_SONG };  /* LJ_SHOT: path is an entry base, a
                                  * picture, a folder, a music file or folder (its picture) */
 struct LJob {

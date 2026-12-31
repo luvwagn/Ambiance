@@ -29,7 +29,7 @@
 #define PLEX_SETTLE 150         /* ...a Plex entry's: its picture asked for, then decoded */
 #define READY     30            /* ...or shown, if they were read ahead already */
 
-struct Det det = { NULL, -1, FALSE, FALSE, 0, 0, NULL, NULL, FALSE, FALSE, FALSE, FALSE, 1, 0, 0 };
+struct Det det = { NULL, -1, FALSE, FALSE, 0, 0, NULL, NULL, NULL, FALSE, FALSE, FALSE, FALSE, FALSE, 1, 0, 0 };
 
 static const struct DetView *V;
 static struct LJob *slot[DET_SLOTS];
@@ -106,6 +106,8 @@ static void free_slot(int i)
         det.tj = NULL;
     if (det.sj == j)
         det.sj = NULL;
+    if (det.cj == j)
+        det.cj = NULL;
     FreeVec(j);
     slot[i] = NULL;
 }
@@ -115,7 +117,7 @@ void det_flush(void)
     int i;
     for (i = 0; i < DET_SLOTS; i++)
         free_slot(i);
-    det.tj = det.sj = NULL;
+    det.tj = det.sj = det.cj = NULL;
 }
 
 /* Let go without waiting: one still out is orphaned (one not begun never
@@ -134,12 +136,20 @@ void det_let_go(BOOL orphan)
             free_slot(i);
         }
     }
-    det.tj = det.sj = NULL;
+    det.tj = det.sj = det.cj = NULL;
+}
+
+/* The count of the ANIM before stopped: it holds up the pictures read ahead */
+static void cj_drop(void)
+{
+    if (det.cj && !det.cj->done)
+        det.cj->cancel = TRUE;
+    det.cj = NULL;
 }
 
 static BOOL current(const struct LJob *j)
 {
-    return j == det.tj || j == det.sj;
+    return j == det.tj || j == det.sj || j == det.cj;
 }
 
 struct LJob *det_request(int type, UBYTE mode, const char *path, BOOL ahead, BOOL first)
@@ -281,11 +291,20 @@ void det_progress(struct Page *p)
         det.pic_shown = TRUE;
         if (V->picture)
             V->picture(p);
+        /* an ANIM shown before its frames were counted: counted now, at
+         * the lowest priority (its picture never waits for it) */
+        if (det.sj && det.sj->info.uncounted && V->counted && !det.cj && !det.count_shown)
+            det.cj = det_request(LJ_ANIMCOUNT, 0, det.sj->path, FALSE, FALSE);
+    }
+    if (det.cj && det.cj->done && !det.count_shown) {
+        det.count_shown = TRUE;
+        if (det.cj->ran && det.cj->np > 0 && det.pic_shown && V->counted)
+            V->counted(p, &det.cj->info);
     }
     if (det.text_shown && (det.pic_shown || !det.has_box)) {
         if (!det_roomy()) {
             struct LJob *t = det.tj, *s = det.sj;
-            det.tj = det.sj = NULL;         /* short of memory: keep only what is ahead */
+            det.tj = det.sj = NULL;      /* short of memory: keep only what is ahead */
             det_release(t);
             det_release(s);
         }
@@ -303,8 +322,9 @@ void det_begin(struct Page *p)
     det.page = p;
     det.sel = p->sel;
     det.shown = TRUE;
+    cj_drop();
     det.tj = det.sj = NULL;
-    det.text_shown = det.pic_shown = FALSE;
+    det.text_shown = det.pic_shown = det.count_shown = FALSE;
     if (V->start)
         V->start(p);
     if (p->plex) {
@@ -395,6 +415,7 @@ void det_touch(struct Page *p)
             if (V->clear_all)
                 V->clear_all(p);
             det.shown = FALSE;
+            cj_drop();
             det.tj = det.sj = NULL;
         }
     }
@@ -435,21 +456,23 @@ void det_tick(void)
 
 BOOL det_due(void)
 {
-    return (det.tj && det.tj->done && !det.text_shown) || (det.sj && det.sj->done && !det.pic_shown);
+    return (det.tj && det.tj->done && !det.text_shown) || (det.sj && det.sj->done && !det.pic_shown) ||
+           (det.cj && det.cj->done && !det.count_shown);
 }
 
 void det_arrived(struct Page *p)
 {
-    if (!det.tj && !det.sj)
+    if (!det.tj && !det.sj && !det.cj)
         return;
     if (!((det.tj && det.tj->done && !det.text_shown) || (det.sj && det.sj->done && !det.pic_shown) ||
-          (det.tj && det.tj->done && !det.tj->ran)))
+          (det.tj && det.tj->done && !det.tj->ran) || (det.cj && det.cj->done && !det.count_shown)))
         return;
     if (p && p == det.page && p->sel == det.sel && V && V->has_pane(p) && !app_pane_pending() &&
         !app_moving())
         det_progress(p);
     else if (p && (p != det.page || p->sel != det.sel)) {
         det.shown = FALSE;                  /* moved on: read again when it rests */
+        cj_drop();
         det.tj = det.sj = NULL;
         det_touch(p);
     }

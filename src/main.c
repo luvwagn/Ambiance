@@ -5038,7 +5038,7 @@ static void lvd_plex(struct Page *p, BOOL was_shown)
 }
 static const struct DetView layout_view = {
     cv_has_pane, NULL, NULL, cv_job, NULL, NULL, NULL, NULL, NULL, lvd_plex, NULL, NULL, lvd_text, NULL,
-    NULL
+    NULL, NULL
 };
 
 void preview_draw(struct Page *p)

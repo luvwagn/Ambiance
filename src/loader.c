@@ -20,6 +20,7 @@
 #include "amb.h"
 
 #include <string.h>
+#include <stdio.h>
 #include <dos/dostags.h>
 #include <dos/dosextens.h>
 #include <graphics/modeid.h>
@@ -63,7 +64,7 @@ static LONG out;                    /* jobs sent and not back */
  * now (urgent) to its own. */
 static BOOL is_picture(const struct LJob *j)
 {
-    return j->type == LJ_SHOT || (j->want_pic && (j->type == LJ_PICTURE || j->type == LJ_ENTRY ||
+    return j->type == LJ_SHOT || j->type == LJ_ANIMCOUNT || (j->want_pic && (j->type == LJ_PICTURE || j->type == LJ_ENTRY ||
                                                   j->type == LJ_PICFOLDER));
 }
 
@@ -100,7 +101,7 @@ static void decode(struct LJob *j, const char *src)
         return;
     }
     if (j->tw && !j->viewfit &&
-        (j->thumb = ilbm_thumb(src, j->tw, j->th, j->tall, TRUE, j->maxcol, &j->info))) {
+        (j->thumb = ilbm_thumb_quick(src, j->tw, j->th, j->tall, TRUE, j->maxcol, &j->info))) {
         j->ms_decode = time_ms() - t0;      /* an ILBM: read here, no datatype */
         j->own = TRUE;
         return;
@@ -182,6 +183,22 @@ static void run(struct LJob *j)
         }
         if (!j->cancel)
             decode(j, src);
+        return;
+    }
+    if (j->type == LJ_ANIMCOUNT) {
+        /* an ANIM's frames, after its picture (they take seconds: a
+         * thousand frames passed by one at a time) */
+        ULONG f, ms, t0 = time_ms();
+        char m[160];
+        if (ilbm_anim_count(j->path, &f, &ms, &j->cancel)) {
+            j->info.frames = f > 65535 ? 65535 : (UWORD)f;
+            j->info.ms = ms;
+            j->np = 1;
+        } else
+            j->spent = TRUE;                /* (stopped part way: counted again if asked) */
+        sprintf(m, "%.60s: %lu frames counted in %lu ms%s", FilePart((STRPTR)j->path),
+                (unsigned long)f, (unsigned long)(time_ms() - t0), j->cancel ? ", stopped (moved on)" : "");
+        amb_log("preview", m);
         return;
     }
     if (j->type == LJ_PICTURE) {
@@ -367,6 +384,16 @@ void ldr_submit_first(struct LJob *j)
             }
         j->urgent = TRUE;
         now = worker_for(j);
+        if (j->type == LJ_SHOT) {
+            /* (where a picture waited for stood: queued, or begun) */
+            char m[160];
+            sprintf(m, "%.60s: wanted now, %s %lu ms after it was sent", FilePart((STRPTR)j->path),
+                    queued ? "moved from the queue" : j->done ? "back already" : "begun: hurried",
+                    (unsigned long)(time_ms() - j->t_sent));
+            Permit();
+            amb_log("preview", m);
+            Forbid();
+        }
         if (queued) {
             AddHead(&now->port->mp_MsgList, &j->msg.mn_Node);
             Signal(now->port->mp_SigTask, 1UL << now->port->mp_SigBit);

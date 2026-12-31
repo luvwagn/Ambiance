@@ -183,10 +183,12 @@ void anim_fact_put(BPTR fh, const char *path, ULONG frames, ULONG ms)
 
 /* An ANIM's frames from here on, and their time: a few bytes of each
  * read, the rest passed by; frames and jiffies: those counted already. */
-static void count_frames(BPTR fh, struct PicInfo *pi, ULONG frames, ULONG jiffies)
+static void count_frames(BPTR fh, struct PicInfo *pi, ULONG frames, ULONG jiffies,
+                         volatile UBYTE *cancel)
 {
     UBYTE h[52];
-    while (frames < 20000 && Read(fh, h, 12) == 12 && amb_be32(h) == ID('F', 'O', 'R', 'M')) {
+    while (frames < 20000 && !(cancel && *cancel) && Read(fh, h, 12) == 12 &&
+           amb_be32(h) == ID('F', 'O', 'R', 'M')) {
         LONG len = amb_be32(h + 4) - 4, got = 0;
         if (len < 0)
             break;
@@ -239,6 +241,7 @@ static UBYTE *read_file(const char *path, ULONG *len, BOOL *anim, struct PicInfo
     memset(head, 0, sizeof(head));
     pi->frames = 0;
     pi->ms = 0;
+    pi->uncounted = 0;
     if (!fh)
         return NULL;
     if (Read(fh, head, 12) == 12 && amb_be32(head) == ID('F', 'O', 'R', 'M') &&
@@ -414,9 +417,9 @@ static ULONG blank_score(const UBYTE *img, ULONG rb, UBYTE planes, ULONG sw, ULO
     return most * 1000 / 1200;
 }
 
-/* ---- the frame chosen, kept (PROGDIR:Cache/<hash>.frame) when it is not
- * the first: the next time the pane shows it straight away, no frames
- * read or decoded (AL1-4: 309 of them). By the file's path, date and
+/* ---- the frame chosen, kept (PROGDIR:Cache/<hash>.frame) when the first
+ * was blank (whichever won, the first too): the next time the pane shows
+ * it straight away, no frames read or decoded (AL1-4: 309 of them). By the file's path, date and
  * size, as the frame counts are; its planes and colours as they were. */
 #define PICK_MAGIC 0x414D4346UL         /* "AMCF" */
 struct PickHead {
@@ -502,7 +505,6 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
 {
     ULONG rb = ((sw + 15) >> 4) << 1, fsz = rb * planes * sh, best, got = 0, fl = 0, bestlit, lit;
     LONG found = -1;                    /* the first frame not blank */
-    BOOL later = FALSE;                 /* a frame after the first kept: to the cache */
     UBYTE *a, *buf[2], *keep, *f = NULL, *cur = NULL, h[12];
     UBYTE cm_now[768];
     UWORD *hist;
@@ -603,7 +605,6 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
                 CopyMem(cur, keep, fsz);
                 CopyMem(cm_now, cm, cmn);
                 *cml = cmn;
-                later = TRUE;
             }
             if (found < 0)
                 found = n;
@@ -620,14 +621,16 @@ static UBYTE *anim_pick(BPTR fh, const char *path, const UBYTE *body, ULONG body
             CopyMem(cur, keep, fsz);
             CopyMem(cm_now, cm, cmn);
             *cml = cmn;
-            later = TRUE;
         }
     }
     FreeVec(f);
     FreeVec(hist);
     CopyMem(keep, a, fsz);
-    if (later)                              /* not the first: kept for next time */
-        pick_save(fh, path, sw, sh, planes, a, fsz, cm, *cml);
+    /* kept for next time, the first frame too when none after it did
+     * better: else every visit looked through them all again (LSOH:
+     * 48 frames the same as its dark first, 360 decoded, 446 KB read,
+     * 1.6 s each time on Brian's A3000) */
+    pick_save(fh, path, sw, sh, planes, a, fsz, cm, *cml);
     return a;
 }
 
@@ -646,8 +649,9 @@ static void ilbm_taps(ULONG sn, ULONG dn, UWORD *first, UWORD *wt, int k)
 {
     ULONG s256 = sn * 256 / dn, win = s256 < 512 ? 512 : s256, d;
     for (d = 0; d < dn; d++) {
+        ULONG sum = 0, big = 0;
+        int j, jb = 0;
         LONG c = (LONG)((2 * d + 1) * sn * 128 / dn), a = c - (LONG)win / 2, b = c + (LONG)win / 2, i0;
-        int j;
         if (a < 0)
             a = 0;
         if (b > (LONG)(sn * 256))
@@ -661,12 +665,76 @@ static void ilbm_taps(ULONG sn, ULONG dn, UWORD *first, UWORD *wt, int k)
             if (hi > b)
                 hi = b;
             wt[d * k + j] = (UWORD)(hi > lo ? hi - lo : 0);
+            sum += wt[d * k + j];
         }
+        /* made to add up to 256 (the edges' windows are cut short): the
+         * filter then shifts where it divided, three divisions a pixel
+         * each way (1.1 s for LSOH's 320 x 256 made 318 x 255 on a 68060) */
+        if (!sum)
+            sum = 1;
+        for (j = 0; j < k; j++) {
+            ULONG v = ((ULONG)wt[d * k + j] * 256 + sum / 2) / sum;
+            wt[d * k + j] = (UWORD)v;
+            big += v;
+            if (wt[d * k + j] > wt[d * k + jb])
+                jb = j;
+        }
+        wt[d * k + jb] = (UWORD)(wt[d * k + jb] + 256 - big);   /* (the rounding's) */
     }
 }
 
+static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                              LONG maxcol, struct PicInfo *pi, BOOL quick);
+
 struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole, LONG maxcol,
                          struct PicInfo *pi)
+{
+    return thumb_of(path, w, h, tall, whole, maxcol, pi, FALSE);
+}
+
+struct Thumb *ilbm_thumb_quick(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                               LONG maxcol, struct PicInfo *pi)
+{
+    return thumb_of(path, w, h, tall, whole, maxcol, pi, TRUE);
+}
+
+/* An ANIM's frames counted from its start (its first frame and any
+ * sounds before it passed by), unless known */
+BOOL ilbm_anim_count(const char *path, ULONG *frames, ULONG *ms, volatile UBYTE *cancel)
+{
+    struct Process *me = (struct Process *)FindTask(NULL);
+    APTR oldwin = me->pr_WindowPtr;
+    struct PicInfo pi;
+    UBYTE head[12];
+    BPTR fh;
+    BOOL ok = FALSE;
+    *frames = *ms = 0;
+    me->pr_WindowPtr = (APTR)-1;
+    fh = Open((CONST_STRPTR)path, MODE_OLDFILE);
+    me->pr_WindowPtr = oldwin;
+    if (!fh)
+        return FALSE;
+    if (Read(fh, head, 12) == 12 && amb_be32(head) == ID('F', 'O', 'R', 'M') &&
+        amb_be32(head + 8) == ID('A', 'N', 'I', 'M')) {
+        if (anim_fact_get(fh, path, frames, ms)) {
+            ok = TRUE;
+        } else {
+            memset(&pi, 0, sizeof(pi));
+            count_frames(fh, &pi, 0, 0, cancel);
+            if (!(cancel && *cancel) && pi.frames) {
+                *frames = pi.frames;
+                *ms = pi.ms;
+                anim_fact_put(fh, path, pi.frames, pi.ms);
+                ok = TRUE;
+            }
+        }
+    }
+    Close(fh);
+    return ok;
+}
+
+static struct Thumb *thumb_of(const char *path, WORD w, WORD h, BOOL tall, BOOL whole,
+                              LONG maxcol, struct PicInfo *pi, BOOL quick)
 {
     UBYTE *file, *row = NULL;
     const UBYTE *p, *e, *bmhd = NULL, *cmap = NULL, *body = NULL;
@@ -734,8 +802,10 @@ struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole
         if (anim_fact_get(afh, path, &kf, &kms)) {
             pi->frames = kf > 65535 ? 65535 : kf;   /* counted before */
             pi->ms = kms;
+        } else if (quick) {
+            pi->uncounted = 1;              /* (a thousand frames: seconds, even from a card) */
         } else {
-            count_frames(afh, pi, frames, jif);
+            count_frames(afh, pi, frames, jif, NULL);
             anim_fact_put(afh, path, pi->frames, pi->ms);
         }
         Close(afh);
@@ -788,7 +858,11 @@ struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole
 
     rb = ((sw + 15) >> 4) << 1;
     np = planes + (masking == 1 ? 1 : 0);
-    if (maxcol <= THUMB_DEEP && dw <= sw && dh <= sh && (dw < sw || dh < sh)) {
+    /* (made smaller by under a sixteenth: one row or column in so many
+     * dropped, as good to the eye; the averaging cost 0.4 s on a 68060
+     * for 320 x 256 into Classic's 255 lines, sampling 45 ms) */
+    if (maxcol <= THUMB_DEEP && dw <= sw && dh <= sh && (dw < sw || dh < sh) &&
+        (dw * 16 < sw * 15 || dh * 16 < sh * 15)) {
         /* true colour (a layout's), made smaller: each small pixel the
          * weighted average of the big ones under it, over at least two of
          * them each way (ilbm_taps). Picked one in so many, a screenshot's
@@ -799,7 +873,9 @@ struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole
         int kx = ilbm_taps_n(sw, dw), ky = ilbm_taps_n(sh, dh);
         UWORD *fx = AllocVec(dw * sizeof(UWORD), MEMF_ANY), *fy = AllocVec(dh * sizeof(UWORD), MEMF_ANY);
         UWORD *wx = AllocVec(dw * kx * sizeof(UWORD), MEMF_ANY), *wy = AllocVec(dh * ky * sizeof(UWORD), MEMF_ANY);
-        ULONG *srow = AllocVec(sw * 4, MEMF_ANY), *tmp = AllocVec(dw * sh * 4, MEMF_ANY | MEMF_CLEAR);
+        /* (room past the ends for taps of no weight: read, times 0) */
+        ULONG *srow = AllocVec((sw + kx) * 4, MEMF_ANY | MEMF_CLEAR),
+              *tmp = AllocVec(dw * (sh + ky) * 4, MEMF_ANY | MEMF_CLEAR);
         LONG k;
         row = AllocVec(rb * np, MEMF_ANY);
         chunky = AllocVec(rb * 8, MEMF_ANY);
@@ -852,41 +928,32 @@ struct Thumb *ilbm_thumb(const char *path, WORD w, WORD h, BOOL tall, BOOL whole
                 }
             }
             for (x = 0; x < dw; x++) {
-                ULONG r = 0, g = 0, bl = 0, wsum = 0;
+                /* red and blue side by side in one long, green in another:
+                 * weights of 256 in all keep each in its 16 bits */
+                ULONG rb2 = 0x00800080UL, g2 = 0x8000UL;
                 const UWORD *w = wx + x * kx;
+                const ULONG *sp = srow + fx[x];
                 for (k = 0; k < kx; k++) {
-                    ULONG i = fx[x] + k, c;
-                    if (!w[k] || i >= sw)
-                        continue;
-                    c = srow[i];
-                    r += ((c >> 16) & 255) * w[k];
-                    g += ((c >> 8) & 255) * w[k];
-                    bl += (c & 255) * w[k];
-                    wsum += w[k];
+                    ULONG c = sp[k], wk = w[k];
+                    rb2 += (c & 0xFF00FFUL) * wk;
+                    g2 += (c & 0xFF00UL) * wk;
                 }
-                if (!wsum)
-                    wsum = 1;
-                tr[x] = ((r + wsum / 2) / wsum << 16) | ((g + wsum / 2) / wsum << 8) | (bl + wsum / 2) / wsum;
+                tr[x] = ((rb2 >> 8) & 0xFF00FFUL) | ((g2 >> 8) & 0xFF00UL);
             }
         }
         for (sy = 0; sy < dh; sy++) {       /* then made short, a column at a time */
             const UWORD *w = wy + sy * ky;
             ULONG *o = d->argb + sy * dw;
+            const ULONG *col = tmp + (ULONG)fy[sy] * dw;
             for (x = 0; x < dw; x++) {
-                ULONG r = 0, g = 0, bl = 0, wsum = 0;
+                ULONG rb2 = 0x00800080UL, g2 = 0x8000UL;
+                const ULONG *cp = col + x;
                 for (k = 0; k < ky; k++) {
-                    ULONG i = fy[sy] + k, c;
-                    if (!w[k] || i >= sh)
-                        continue;
-                    c = tmp[i * dw + x];
-                    r += ((c >> 16) & 255) * w[k];
-                    g += ((c >> 8) & 255) * w[k];
-                    bl += (c & 255) * w[k];
-                    wsum += w[k];
+                    ULONG c = cp[k * dw], wk = w[k];
+                    rb2 += (c & 0xFF00FFUL) * wk;
+                    g2 += (c & 0xFF00UL) * wk;
                 }
-                if (!wsum)
-                    wsum = 1;
-                o[x] = ((r + wsum / 2) / wsum << 16) | ((g + wsum / 2) / wsum << 8) | (bl + wsum / 2) / wsum;
+                o[x] = ((rb2 >> 8) & 0xFF00FFUL) | ((g2 >> 8) & 0xFF00UL);
             }
         }
         FreeVec(fx);
