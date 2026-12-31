@@ -17,7 +17,9 @@ Only units on Paula's, UAE's or the AX's driver that are not this machine's
 (or on a mode AHI doesn't have) change; a unit already on this machine's
 driver keeps its mode, and other drivers (sound cards, Filesave) are left
 alone. `FORCE` sets every unit. It writes `ENV:Sys/ahi.prefs` only when
-something changed (`SAVE`: `ENVARC:` too), and never opens audio.
+something changed; `SAVE` also writes `ENVARC:Sys/ahi.prefs` whenever it
+differs (ENV: may be right already from an earlier run). It never opens
+audio.
 
 Arguments: `TEST/S` (show, write nothing), `SAVE/S`, `FORCE/S`, `QUIET/S`,
 `MODE/K` (part of a mode's name, e.g. `MODE="HiFi 14 bit"`), `FREQ/N/K`

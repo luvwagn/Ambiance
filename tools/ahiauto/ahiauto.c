@@ -23,7 +23,8 @@
  * plays it; the Music unit takes the default above (FREQ to choose).
  *
  * ENV:Sys/ahi.prefs is written (ENVARC: is read when ENV: has none), only
- * if something changed; SAVE writes ENVARC:Sys/ahi.prefs too. TEST shows
+ * if something changed; SAVE also writes ENVARC:Sys/ahi.prefs, whenever it
+ * differs (ENV: may already be right from an earlier run). TEST shows
  * what would change and writes nothing. MODE picks the mode by part of its
  * name, among the chosen driver's ("MODE=HiFi 14 bit"). It never opens
  * audio, so a driver whose hardware is missing cannot hang it.
@@ -46,7 +47,7 @@
 
 #include "prefsedit.h"
 
-static const char ver[] __attribute__((used)) = "$VER: AHIAuto 1.0 (30.12.2026)";
+static const char ver[] __attribute__((used)) = "$VER: AHIAuto 1.2 (30.12.2026)";
 
 struct Library *AHIBase;
 struct ExpansionBase *ExpansionBase;
@@ -63,7 +64,7 @@ extern struct ExecBase *SysBase;
 
 enum { T_AX, T_UAE, T_PAULA };
 static const char *const t_driver[] = { "zz9000ax", "uae", "paula" };
-static const char *const t_what[] = { "ZZ9000 with its AX module", "UAE", "Paula" };
+static const char *const t_what[] = { "a ZZ9000 with its AX module", "UAE", "an Amiga for Paula" };
 
 static BOOL quiet;
 
@@ -285,8 +286,8 @@ int main(void)
     freq = args[A_FREQ] ? *(ULONG *)args[A_FREQ] : t == T_AX ? 48000 : t == T_UAE ? 44100 : 22050;
     freq = clamp_freq(mode, freq);
     mode_info(mode, name, sizeof(name), drv, sizeof(drv));
-    say("AHIAuto: %s%s: %s\n", t_what[t],
-        zz == 1 && t != T_AX ? " (a ZZ9000 without its AX module)" : "", name);
+    say("AHIAuto: this is %s%s; its mode: %s\n", t_what[t],
+        zz == 1 && t != T_AX ? " (its ZZ9000 has no AX module)" : "", name);
 
     /* the prefs */
     if ((len = read_file("ENV:Sys/ahi.prefs", buf, sizeof(buf))) <= 0)
@@ -301,7 +302,7 @@ int main(void)
         n = pe_units(buf, len, u, PE_MAX_UNITS);
         fresh = TRUE;
         changed = 1;
-        say("  Music unit: (no prefs) -> %s, %lu Hz\n", name, (unsigned long)freq);
+        say("  Music unit: was not set\n              now %s, %lu Hz\n", name, (unsigned long)freq);
     }
     for (i = 0; i < n && !fresh; i++) {
         ULONG om = pe_mode(&u[i]), of = pe_freq(&u[i]), nf;
@@ -322,30 +323,39 @@ int main(void)
             say("  Music unit: ");
         else
             say("  unit %d:     ", u[i].unit);
-        say("%s, %lu Hz -> %s, %lu Hz\n", known ? oname : "(a mode AHI does not have)",
-            (unsigned long)of, name, (unsigned long)nf);
+        say("was %s, %lu Hz\n              now %s, %lu Hz\n",
+            known ? oname : "(a mode AHI does not have)", (unsigned long)of, name, (unsigned long)nf);
         pe_set(&u[i], mode, nf);
         changed++;
     }
-    if (!changed) {
-        say("  nothing to change\n");
-        rc = RETURN_OK;
-        goto out;
+    /* ENV: when something changed; ENVARC: with SAVE whenever it is not
+     * already the same (ENV: may have been set by an earlier run) */
+    {
+        static UBYTE arc[4096];
+        LONG alen = args[A_SAVE] ? read_file("ENVARC:Sys/ahi.prefs", arc, sizeof(arc)) : 0;
+        BOOL arc_due = args[A_SAVE] && (alen != len || memcmp(arc, buf, (size_t)len) != 0);
+        if (!changed && !arc_due) {
+            say(args[A_SAVE] ? "  AHI already set for it, ENV: and ENVARC: alike: nothing changed\n"
+                             : "  AHI already set for it: nothing changed\n");
+            rc = RETURN_OK;
+            goto out;
+        }
+        if (args[A_TEST]) {
+            say("  (TEST: nothing written%s)\n", arc_due && !changed ? "; SAVE would write ENVARC:" : "");
+            rc = RETURN_OK;
+            goto out;
+        }
+        if (changed && !write_file("ENV:Sys", "ENV:Sys/ahi.prefs", buf, len)) {
+            complain("AHIAuto: ENV:Sys/ahi.prefs could not be written\n");
+            goto out;
+        }
+        if (arc_due && !write_file("ENVARC:Sys", "ENVARC:Sys/ahi.prefs", buf, len)) {
+            complain("AHIAuto: ENVARC:Sys/ahi.prefs could not be written\n");
+            goto out;
+        }
+        say("  written to %s\n", changed && arc_due ? "ENV:Sys/ahi.prefs and ENVARC:Sys/ahi.prefs"
+                                : changed ? "ENV:Sys/ahi.prefs" : "ENVARC:Sys/ahi.prefs (ENV: was already set)");
     }
-    if (args[A_TEST]) {
-        say("  (TEST: nothing written)\n");
-        rc = RETURN_OK;
-        goto out;
-    }
-    if (!write_file("ENV:Sys", "ENV:Sys/ahi.prefs", buf, len)) {
-        complain("AHIAuto: ENV:Sys/ahi.prefs could not be written\n");
-        goto out;
-    }
-    if (args[A_SAVE] && !write_file("ENVARC:Sys", "ENVARC:Sys/ahi.prefs", buf, len)) {
-        complain("AHIAuto: ENVARC:Sys/ahi.prefs could not be written\n");
-        goto out;
-    }
-    say("  written to ENV:Sys/ahi.prefs%s\n", args[A_SAVE] ? " and ENVARC:Sys/ahi.prefs" : "");
     rc = RETURN_OK;
 out:
     if (io) {
