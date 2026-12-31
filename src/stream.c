@@ -41,6 +41,7 @@
 #include "vprobe.h"
 #include "dvdplay.h"
 #include "aarplay.h"
+#include "aac68k.h"
 #include "spu.h"
 #include "video.h"
 #include <libraries/ac3.h>
@@ -1500,6 +1501,7 @@ static void ping_url(const char *url)
 static LONG open_status;            /* the last response's status (200, 206...) */
 static BOOL aac_ctype;              /* its Content-Type was AAC's (MP4, M4A, AAC) */
 static BOOL aac_ok;                 /* aar.library and ambaudio.elf (caps: st_can_aac) */
+static BOOL aac68k_ok;               /* else ambaac.library, fast enough here (aac68k.c) */
 
 static BOOL open_stream(void)
 {
@@ -1632,7 +1634,7 @@ static BOOL open_stream(void)
                 continue;
             }
             /* a server's AAC, as stored, where the ZZ9000's ARM decodes it */
-            aac_ctype = st.finite && aac_ok &&
+            aac_ctype = st.finite && (aac_ok || aac68k_ok) &&
                         (strstr(v, "mp4") || strstr(v, "aac") || strstr(v, "m4a") || strstr(v, "m4b"));
             if (!strstr(v, "mpeg") && !strstr(v, "mp3") && !strstr(v, "octet") &&
                 !(st.finite && strstr(v, "flac")) && !aac_ctype) {
@@ -2372,6 +2374,11 @@ void st_can_aac(BOOL on)
     aac_ok = on;
 }
 
+void st_can_aac68k(BOOL on)
+{
+    aac68k_ok = on;
+}
+
 /* An MP4/M4A ('ftyp' after the box's size) or ADTS (two frame marks) file */
 static BOOL is_aac(void)
 {
@@ -2487,11 +2494,20 @@ static BOOL aacf_from(ULONG offset)
     char m[100];
     sock_close();
     st.nb_pos = st.nb_len = 0;
+    if (st.clen && offset == st.clen) {
+        /* the end itself (a reader checking the file's length): no bytes
+         * to ask for, so nothing asked; a Range from the end is refused
+         * (416: Plex, the A3000, 31 Dec 2026) */
+        aacf_pos = offset;
+        aacf_end = TRUE;
+        aacf_status = 0;
+        return TRUE;
+    }
     st.range_from = offset;
     aacf_end = FALSE;
     aacf_status = 0;
     aacf_pos = offset;
-    sprintf(m, "the ARM asked for the file from byte %lu", (unsigned long)offset);
+    sprintf(m, "the decoder asked for the file from byte %lu", (unsigned long)offset);
     amb_log("track", m);
     if (!open_stream())
         return FALSE;
@@ -2572,6 +2588,176 @@ static void aac_play(void)
     st.state = ST_BUFFERING;
     pcm_loop(aac_frames, p, (UWORD)st.dec_channels, 1, mono);
     aac_close(p);
+    {
+        char m[200];
+        sprintf(m, "%.60s: AAC played for %lu s, %lu dropout%s, to %s%s", log_name(),
+                (unsigned long)((time_ms() - t0) / 1000), (unsigned long)st.underruns,
+                st.underruns == 1 ? "" : "s", st.ahi ? "AHI" : "Paula", st.quit ? " (stopped)" : "");
+        amb_log("track", m);
+    }
+}
+
+/* An AAC track decoded by the 680x0 itself (aac68k.c: ambaac.library or
+ * ambaacfpu.library, where it keeps up), from st.skip_ms in: stereo 16-bit
+ * at the track's rate, halved (or quartered) and made mono by pcm_loop as
+ * FLAC's are. */
+/* The decoder's own time (less what it waited for the server) against
+ * the sound it made: a 680x0 that falls behind the sound for good stops
+ * the track rather than starve the rest of Ambiance, which it outranks (a
+ * forced test on a 50 MHz 68060, 31 Dec 2026: 0.7 times as fast as the
+ * sound, the UI barely moving). The speed check keeps such machines from
+ * AAC; this catches a heavier file than the check's (5.1, HE-AAC). */
+static ULONG a68_busy_ms, a68_sound_ms, a68_waited_ms, a68_slow;
+
+static LONG aac68k_frames(APTR ctx, WORD *buf, LONG frames)
+{
+    ULONG t0 = time_ms(), w0 = a68_waited_ms;
+    LONG n = aac68k_read(ctx, buf, frames);
+    if (n < 0) {
+        sprintf(st.err, "The AAC could not be decoded (%ld)", (long)n);
+        return 0;
+    }
+    a68_busy_ms += (time_ms() - t0) - (a68_waited_ms - w0);
+    if (st.freq)
+        a68_sound_ms += (ULONG)((unsigned long long)n * 1000ULL / (ULONG)st.freq);
+    if (a68_sound_ms >= 3000) {             /* every 3 s of sound */
+        if (a68_busy_ms > a68_sound_ms)
+            a68_slow++;
+        else
+            a68_slow = 0;
+        if (a68_slow >= 2) {                /* 6 s behind: not to be caught up */
+            char m[120];
+            sprintf(m, "AAC: the 680x0 decoded 3 s of sound in %lu ms: too slow here, stopped",
+                    (unsigned long)a68_busy_ms);
+            amb_log("track", m);
+            amb_strlcpy(st.err, _("This Amiga's 680x0 is too slow for this AAC file"), sizeof(st.err));
+            return 0;
+        }
+        a68_busy_ms = a68_sound_ms = 0;
+    }
+    return n;
+}
+
+/* A server's AAC for the 680x0's library: its hook reads, seeks and sizes
+ * the file through the same connection code as push mode (aacf_*): a seek
+ * near ahead is read through, any other asks the server again from there
+ * (Range). Waiting for bytes keeps the sound fed (serve). */
+static ULONG aac68k_net_hook(register struct Hook *h __asm("a0"), register APTR handle __asm("a2"),
+                             register struct AacAccess *a __asm("a1"))
+{
+    (void)h;
+    (void)handle;
+    switch (a->aa_Op) {
+    case AAC_ACCESS_SIZE:
+        return st.clen ? (ULONG)st.clen : (ULONG)-1;
+    case AAC_ACCESS_SEEK: {
+        ULONG to = (ULONG)a->aa_Position;
+        if (to == aacf_pos)
+            return to;
+        if (to > aacf_pos && to - aacf_pos <= 192 * 1024 && !aacf_end) {
+            static UBYTE skip[2048];        /* near ahead: read through */
+            while (aacf_pos < to && !st.quit) {
+                LONG status, n = aacf_take(skip, to - aacf_pos > sizeof(skip) ? sizeof(skip) : to - aacf_pos,
+                                           &status);
+                if (n < 0)
+                    return (ULONG)-1;
+                if (!n) {
+                    ULONG w = time_ms();
+                    aac_idle(aacf_wait((1UL << st.sig) | SIGBREAKF_CTRL_C, TRUE));
+                    a68_waited_ms += time_ms() - w;
+                }
+            }
+            return st.quit ? (ULONG)-1 : to;
+        }
+        if (st.clen && to > st.clen)
+            return (ULONG)-1;
+        return aacf_from(to) ? to : (ULONG)-1;
+    }
+    case AAC_ACCESS_READ: {
+        UBYTE *d = (UBYTE *)a->aa_Buffer;
+        LONG got = 0;
+        while (got < a->aa_Length && !st.quit) {
+            LONG status, n = aacf_take(d + got, (ULONG)(a->aa_Length - got), &status);
+            if (n < 0)
+                return got ? (ULONG)got : status ? (ULONG)-1 : 0;   /* the file's end, or a failure */
+            if (n) {
+                got += n;
+            } else {
+                ULONG w = time_ms();
+                aac_idle(aacf_wait((1UL << st.sig) | SIGBREAKF_CTRL_C, TRUE));
+                a68_waited_ms += time_ms() - w;
+            }
+        }
+        return st.quit && !got ? (ULONG)-1 : (ULONG)got;
+    }
+    }
+    return (ULONG)-1;
+}
+
+static void aac68k_play(void)
+{
+    struct AacStreamInfo in;
+    APTR dec;
+    ULONG div = 1, t0 = time_ms();
+    LONG fmax = st.cpu >= 40 ? (st.ahi ? 48000 : 28000) : st.cpu >= 30 ? 24000 : 12000;
+    BOOL mono = st.cpu < 40;
+    if (st.ahi && ahi_music_hz >= 8000 && (LONG)ahi_music_hz * 2 <= fmax)
+        fmax = (LONG)ahi_music_hz * 2 - 1;  /* AHI mixing at half or less: halved here, not by AHI */
+    aac_err[0] = 0;
+    a68_busy_ms = a68_sound_ms = a68_waited_ms = a68_slow = 0;
+    if (st.local) {
+        dec = aac68k_open(st.url, aac68k_core_only() ? AACF_SBR_CORE : 0, &in, aac_err, sizeof(aac_err));
+    } else {
+        /* a server's file, its connection open at the start (st.nb holds
+         * what came with the headers) */
+        static struct Hook nh;
+        nh.h_Entry = (HOOKFUNC)(APTR)aac68k_net_hook;
+        aacf_pos = 0;
+        aacf_end = FALSE;
+        aacf_status = 0;
+        dec = aac68k_open_hook(st.url, &nh, NULL, aac68k_core_only() ? AACF_SBR_CORE : 0, &in, aac_err,
+                               sizeof(aac_err));
+    }
+    if (!dec) {
+        fail(aac_err);
+        return;
+    }
+    if (st.skip_ms) {
+        LONG got = aac68k_seek(dec, st.skip_ms);
+        if (got < 0) {
+            aac68k_close(dec);
+            fail("The AAC track could not be played from there");
+            return;
+        }
+    }
+    while (div < 4 && (LONG)(in.ai_Rate / div) > fmax)
+        div *= 2;
+    st.freq = in.ai_Rate;
+    st.channels = in.ai_Channels;
+    if (in.ai_DurationMs)
+        st.len_ms = in.ai_DurationMs;
+    if (in.ai_Bitrate)
+        st.bitrate = (LONG)(in.ai_Bitrate / 1000);
+    st.dec_freq = in.ai_Rate / div;
+    st.dec_channels = mono ? 1 : 2;
+    {
+        /* a server's URL without its query (Plex's token, Jellyfin's key:
+         * this line once logged it, 31 Dec 2026) */
+        char m[400], u[200], *q;
+        amb_strlcpy(u, st.url, sizeof(u));
+        if ((q = strchr(u, '?')))
+            *q = 0;
+        sprintf(m, "%s: AAC %ld Hz, %ld channel%s, %ld kbit/s, decoded by the 680x0 (%s) at %ld Hz %s "
+                   "(started in %lu ms%s%s)",
+                u, (long)in.ai_Rate, (long)in.ai_Channels, in.ai_Channels == 1 ? "" : "s",
+                (long)(in.ai_Bitrate / 1000), aac68k_lib(), (long)(in.ai_Rate / div),
+                mono ? "mono" : "stereo", (unsigned long)(time_ms() - t0),
+                st.skip_ms ? ", from the time asked" : "", st.local ? "" : ", its bytes from the server");
+        amb_log("track", m);
+    }
+    st.state = ST_BUFFERING;
+    pcm_loop(aac68k_frames, dec, 2, (UWORD)div, mono);
+    aac68k_close(dec);
     {
         char m[200];
         sprintf(m, "%.60s: AAC played for %lu s, %lu dropout%s, to %s%s", log_name(),
@@ -5933,8 +6119,11 @@ static void playback_main(void)
             video_run();                    /* MPEG on the ZZ9000 */
         goto out;
     }
-    if (!st.local && st.finite && aac_ok && !st.range_from && (aac_ctype || is_aac())) {
-        aac_play();                         /* a server's AAC, as stored: on the ZZ9000's ARM */
+    if (!st.local && st.finite && (aac_ok || aac68k_ok) && !st.range_from && (aac_ctype || is_aac())) {
+        if (aac_ok)
+            aac_play();                     /* a server's AAC, as stored: on the ZZ9000's ARM */
+        else
+            aac68k_play();                  /* ...or by the 680x0, where it keeps up */
         goto out;
     }
     if (st.finite && !skip_id3()) {
@@ -5952,8 +6141,10 @@ static void playback_main(void)
     if (st.local && st.finite && is_aac()) {
         if (aac_ok)
             aac_play();                     /* AAC: decoded on the ZZ9000's ARM */
+        else if (aac68k_ok)
+            aac68k_play();                  /* ...or by the 680x0, where it keeps up */
         else
-            fail("AAC plays only with a ZZ9000's ARM (firmware 3.0, aar.library)");
+            fail("AAC needs a ZZ9000's ARM, or an Amiga fast enough to decode it itself");
         goto out;
     }
     if (mhi_driver[0]) {

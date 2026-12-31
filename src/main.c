@@ -5,6 +5,7 @@
 #include "zz9k.h"
 #include "amb.h"
 #include "aarplay.h"
+#include "aac68k.h"
 #include "radiocsv.h"
 #include "plexxml.h"
 #include "jfjson.h"
@@ -1503,10 +1504,11 @@ static void build_sysinfo(struct Page *p)
     text_line(p, line);
     if (caps.flacdec && plex_tier() < 2)
         text_line(p, _("  Plex: FLAC converted to MP3 here"));
-    /* AAC: only where the ZZ9000's ARM decodes it (aarplay.c) */
+    /* AAC: the ZZ9000's ARM (aarplay.c), else the 680x0 where it keeps up (aac68k.c) */
     sprintf(line, _("AAC: %s"), caps.ambaudio ? _("decoded on the ZZ9000's ARM (ambaudio.elf)")
+                                : caps.aac68k ? _("decoded by the 680x0 (ambaac.library)")
                                 : caps.zz9000 ? _("needs the ZZ9000's firmware and drivers 3.0")
-                                : _("needs a ZZ9000"));
+                                : _("needs a ZZ9000, or a faster 680x0"));
     text_line(p, line);
     if (ep_installed())
         sprintf(line, _("Module players: %ld (EaglePlayer, DeliTracker)"), (long)ep_players());
@@ -14771,13 +14773,27 @@ static int app_main(void)
         /* AAC: decoded on the ZZ9000's ARM by ambaudio.elf, where the card
          * runs AAR apps (aarplay.c) */
         char why[200];
-        caps.ambaudio = caps.zz9000 && aac_probe(why, sizeof(why));
-        if (caps.zz9000)
+        /* debug only (the log on): ENV Ambiance/TestAAC68k puts the 680x0's
+         * library in the ARM's place, too slow or not, to test it here */
+        aac68k_forced = amb_log_path() &&
+                        GetVar((CONST_STRPTR)"Ambiance/TestAAC68k", (STRPTR)why, sizeof(why), GVF_GLOBAL_ONLY) > 0;
+        caps.ambaudio = caps.zz9000 && !aac68k_forced && aac_probe(why, sizeof(why));
+        if (caps.zz9000 && !aac68k_forced)
             amb_log("aac", why);
+        /* ...else by the 680x0 itself, where it keeps up (aac68k.c: timed
+         * once a run, as FLAC's speed is judged): without a ZZ9000, and
+         * with one whose AAR does not work (Amiberry's emulated card: "no
+         * platform"); the ARM is used whenever it answers */
+        if (!caps.ambaudio) {
+            caps.aac68k = aac68k_probe(why, sizeof(why));
+            amb_log("aac by the 680x0", why);
+        }
     }
-    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec, caps.ambaudio);  /* what music lists show */
+    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec,
+                   caps.ambaudio || caps.aac68k);  /* what music lists show */
     st_can_aac(caps.ambaudio);
-    plex.aac = caps.ambaudio;       /* Plex's and Jellyfin's AAC, as stored (push mode) */
+    plex.aac = caps.ambaudio || caps.aac68k;  /* Plex's and Jellyfin's AAC, as stored (push mode, or the 680x0) */
+    st_can_aac68k(caps.aac68k);
     st_set_emulator(caps.emulator);
     load_net_if();                  /* after: the interface's address, toward the server */
     load_radio_settings();

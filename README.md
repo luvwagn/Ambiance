@@ -132,7 +132,8 @@ Credits for the code, fonts and libraries Ambiance uses are under
   instead of setting a token by hand, and your account's servers are
   listed too.
 - **Music files:** MP3, FLAC, WAV, AIFF and 8SVX files on the Amiga
-  (AAC too, `.m4a` and `.aac`, on an Amiga with a ZZ9000: see below)
+  (AAC too, `.m4a` and `.aac`, on an Amiga with a ZZ9000, or one fast
+  enough to decode it itself: see below)
   itself, under Music next to Plex: the `MUSIC:` assign if you have one,
   and up to eight folders chosen in Settings > Folders > Music. Only
   folders with music somewhere inside are listed (in a folder of more than
@@ -161,8 +162,8 @@ Credits for the code, fonts and libraries Ambiance uses are under
   albums are read once and kept in `Cache/beets.idx` until the database
   changes; an album's tracks come from it each time. beets' Windows paths
   are mapped to `MUSIC:` by finding which part of the first track's path
-  is there. Formats Ambiance cannot play (WMA, AAC) and file names Latin-1
-  cannot spell are left out.
+  is there. Formats Ambiance cannot play (WMA; AAC where it cannot) and
+  file names Latin-1 cannot spell are left out.
 - **Now Playing:** title, artist, album and cover; a level meter per channel;
   a position bar you can click to seek; previous, back, play/pause, stop,
   forward, next, loop (the module, track or file again at its end, until
@@ -334,7 +335,7 @@ Credits for the code, fonts and libraries Ambiance uses are under
 | **For Games and Demos** | Amiga Game Selector 3 (Ambiance finds it through the `AGS:` assign), or iGame's list (its `gameslist.csv`) with WHDLoad; to install WHDLoad from Games, xadmaster.library or LhA in C: |
 | **For Radio and Plex** | A running TCP/IP stack (bsdsocket.library: Roadshow, for example, or an emulator's) |
 | **For MP3 and FLAC** | Nothing more for MP3 (Ambiance's own `ambmpega.library` is in its `Libs`, with `ambmpega060.library` for a 68060); [flacdec.library](https://aminet.net/package/util/libs/flacdec) for FLAC (its 68060 build on a 68060). Whether this Amiga is fast enough for FLAC is measured at each start and shown in About > System information |
-| **For AAC** | A ZZ9000 with BlitterStudio's firmware and drivers 3.0 (`aar.library`): AAC (`.m4a`, `.m4b`, `.aac`, and AAC tracks in a beets library) is decoded on the card's ARM by `Libs/ambaudio.elf`, which is in the archive, and played through Paula or AHI. Without them AAC files are not listed |
+| **For AAC** | A ZZ9000 with BlitterStudio's firmware and drivers 3.0 (`aar.library`): AAC (`.m4a`, `.m4b`, `.aac`, and AAC tracks in a beets library) is decoded on the card's ARM by `Libs/ambaudio.elf`, which is in the archive, and played through Paula or AHI. Without a ZZ9000, the 680x0 decodes AAC itself (`Libs/ambaac.library`, or `ambaacfpu.library` with a 68040 or 68060's FPU) where it keeps up: an emulator's JIT or a PiStorm, not a real 68060 at 50 MHz. That is timed at each start, on half a second of AAC, and shown in About > System information. Otherwise AAC files are not listed |
 | **Optional** | EaglePlayer/DeliTracker players, modplug.library and xfdmaster.library for more module formats; picture datatypes for the formats you have; AHI for a sound card; AmiSSL 5 for HTTPS (secure radio stations, signing in at plex.tv) |
 
 Radio, Plex and music files can play through AHI (16-bit, at AHI's own
@@ -543,7 +544,9 @@ MIT-0) where it is installed; it is not included, as it may only be passed
 on in its own archive. AAC is decoded on a ZZ9000's ARM by `ambaudio.elf`
 (FAAD2 2.11.2, GPL; its source at
 [luvwagn/aarambaudio](https://github.com/luvwagn/aarambaudio)), run through
-the card's `aar.library` with AAR's MIT client (`extras/aar`, © BlitterStudio).
+the card's `aar.library` with AAR's MIT client (`extras/aar`, © BlitterStudio),
+or by the 680x0 through `ambaac.library` (the same FAAD2, GPL-3.0-or-later;
+its source at [luvwagn/aac.library](https://github.com/luvwagn/aac.library)).
 [CREDITS.txt](CREDITS.txt) has the details.
 
 MPEG-1 and MPEG-2 video without a ZZ9000 (files, transport streams and

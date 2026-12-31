@@ -28,7 +28,7 @@ CPU     = -m68020-60
 # a sprintf that may write past its buffer (numbers at their widest) is
 # an error, not a warning that scrolls past
 CFLAGS  = -Os $(CPU) -noixemul -Wall -Wextra -Wno-pointer-sign \
-          -Werror=format-overflow=2 -Werror=format-truncation=2 -Isrc/sqlib/include -Iextras/dvdnav/include -Iextras/ac3/include -Iextras/mpegv/include \
+          -Werror=format-overflow=2 -Werror=format-truncation=2 -Isrc/sqlib/include -Iextras/dvdnav/include -Iextras/ac3/include -Iextras/mpegv/include -Iextras/aac68k/include \
           -Ibuild -DAMB_VERSION="\"$(FULL_VERSION)\"" -DAMB_DATE="\"$(ADATE)\""
 # The layouts' interface (src/layout.h, src/lkcore.h) as a number: a
 # layout library built against other versions of them is never used
@@ -49,7 +49,7 @@ SRCS = src/main.c src/mpgthumb.c src/details.c src/lvhost.c src/gfx.c src/view.c
        src/vis.c src/visflow.c src/amphost.c src/vistab.c src/cpucheck.c src/anim.c src/animdec.c src/animdraw.c src/beets.c \
        src/jpgthumb.c src/shrink.c src/iconify.c src/zz9k.c src/vprobe.c src/video.c src/tspack.c \
        src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
-       src/classic/input.c src/aarplay.c
+       src/classic/input.c src/aarplay.c src/aac68k.c
 # jdec twice, for the 68060 and for the 68020-68040: see build/jdec060.o
 JDEC_OBJS = build/jdec060.o build/jdec020.o build/jdec_cpu.o
 OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o build/animdraw68k.o build/c2p68k.o build/pens68k.o build/ham8_68k.o $(JDEC_OBJS) build/shrink68k.o
@@ -93,7 +93,7 @@ LICENCES   = assets/fonts-src/OFL-PixelifySans.txt assets/fonts-src/OFL-Rubik.tx
              assets/fonts-src/OFL-Galmuri.txt assets/fonts-src/OFL-ArkPixel.txt \
              assets/fonts-src/OFL-Geologica.txt CREDITS.txt LICENSE
 
-.PHONY: test-igame test-showcase test-horizon all clean leakcheck check-libs test-spu test test-replayer test-animdraw test-beets dvdlib test-dvd test-dvd-host test-dvdiso ac3lib test-ac3 mpgalib test-mpga mpegvlib test-mpegv anim-bench mpeg-prof check-formats check-syscalls art fonts smooth icons preview lha catalogs FORCE_VERSION
+.PHONY: aaclib test-aac68k test-igame test-showcase test-horizon all clean leakcheck check-libs test-spu test test-replayer test-animdraw test-beets dvdlib test-dvd test-dvd-host test-dvdiso ac3lib test-ac3 mpgalib test-mpga mpegvlib test-mpegv anim-bench mpeg-prof check-formats check-syscalls art fonts smooth icons preview lha catalogs FORCE_VERSION
 
 all: $(TARGET) layouts lha
 
@@ -216,6 +216,18 @@ build/ac3probe.h: extras/ac3/tests/fixtures/5.1-448k.ac3
 		print(',\n'.join(','.join('0x%02x' % b for b in d[i:i+16]) for i in range(0, len(d), 16))); \
 		print('};')" $< > $@
 build/stream.o: build/ac3probe.h
+
+# a little AAC (44.1 kHz stereo, 128 kbit/s: 24 ADTS frames, about half a
+# second) that aac68k.c times ambaac.library and ambaacfpu.library on
+build/aacprobe.h: extras/aac68k/tests/fixtures/lc44s.aac
+	@mkdir -p build
+	@echo "  GEN   $@"
+	@$(PYTHON) -c "import sys; d=open(sys.argv[1],'rb').read(); i=0; \
+		exec('for k in range(24):\n i += ((d[i+3]&3)<<11)|(d[i+4]<<3)|(d[i+5]>>5)'); d=d[:i]; \
+		print('static const UBYTE aacprobe[%d] = {' % len(d)); \
+		print(',\n'.join(','.join('0x%02x' % b for b in d[j:j+16]) for j in range(0, len(d), 16))); \
+		print('};')" $< > $@
+build/aac68k.o: build/aacprobe.h
 
 build/%.o: src/%.c src/amb.h $(VERSION_STAMP)
 	@echo "  CC    $@"
@@ -354,18 +366,20 @@ ASM_DIR = build/asm
 # version, LibVersion.LibRevision and $VER agree, and Ambiance asks for no
 # newer (tools/check_libs.py)
 hdrver = $(shell sed -n 's/^\#define $(2) *\([0-9]*\).*/\1/p' $(1))
-check-libs: $(DVDLIB) $(AC3LIB) $(AC3FPULIB) $(MPGALIB) $(MPGALIB060) $(SQLIB) $(MPEGVLIB) $(LAYOUTS)
+check-libs: $(DVDLIB) $(AC3LIB) $(AC3FPULIB) $(MPGALIB) $(MPGALIB060) $(AACLIB) $(AACFPULIB) $(SQLIB) $(MPEGVLIB) $(LAYOUTS)
 	@$(PYTHON) tools/check_libs.py \
 		$(DVDLIB)=extras/dvdnav/src/dvdnavlib.c=$(call hdrver,extras/dvdnav/include/libraries/dvdnav.h,DVDNAVLIB_VERSION) \
 		$(AC3LIB)=extras/ac3/src/ac3lib.c=$(call hdrver,extras/ac3/include/libraries/ac3.h,AC3VERSION) \
 		$(AC3FPULIB)=extras/ac3/src/ac3lib.c=$(call hdrver,extras/ac3/include/libraries/ac3.h,AC3VERSION) \
 		$(MPGALIB)=extras/mpga/src/mpga.c=$(call hdrver,extras/mpga/include/libraries/mpega.h,AMBMPEGAVERSION) \
 		$(MPGALIB060)=extras/mpga/src/mpga.c=$(call hdrver,extras/mpga/include/libraries/mpega.h,AMBMPEGAVERSION) \
+		$(AACLIB)=extras/aac68k/src/ambaac.c=$(call hdrver,extras/aac68k/include/libraries/ambaac.h,AACVERSION) \
+		$(AACFPULIB)=extras/aac68k/src/ambaac.c=$(call hdrver,extras/aac68k/include/libraries/ambaac.h,AACVERSION) \
 		$(SQLIB)=src/sqlib/ambsql.c=1 \
 		$(MPEGVLIB)=extras/mpegv/src/mpegv.c=$(call hdrver,extras/mpegv/include/libraries/mpegv.h,MPEGVVERSION) \
 		$(foreach l,$(LAYOUT_NAMES),build/layouts/$(l).layout=src/layouts/$(l).c)
 
-check-syscalls: $(SRCS) src/amb.h build/ac3probe.h $(ZZ9K_SDK_STAMP)
+check-syscalls: $(SRCS) src/amb.h build/ac3probe.h build/aacprobe.h $(ZZ9K_SDK_STAMP)
 	@mkdir -p $(ASM_DIR)
 	@set -e; for f in $(SRCS); do \
 		$(CC) $(CFLAGS) $$( [ $$f = src/zz9k.c ] && echo '$(ZZ9K_CFLAGS)' ) \
@@ -400,12 +414,12 @@ LC_FLAGS  = --target=m68k-unknown-linux-gnu -mcpu=68020 -fpack-struct=2 -nostdin
             -Xanalyzer -analyzer-disable-checker=deadcode \
             -D__AMIGA__ -Damigaos -D__mc68020__ \
             -include $(LC_DIR)/shim.h -I$(LC_DIR)/ov -Isrc -Ibuild -Isrc/sqlib/include -Iextras/dvdnav/include \
-            -Iextras/ac3/include -Iextras/mpegv/include $(AAR_INC) \
+            -Iextras/ac3/include -Iextras/mpegv/include -Iextras/aac68k/include $(AAR_INC) \
             -isystem $(TOOLROOT)/m68k-amigaos/libnix/include \
             -isystem $(wildcard $(TOOLROOT)/lib/gcc/m68k-amigaos/*/include) \
             -isystem $(TOOLROOT)/m68k-amigaos/ndk-include -isystem $(TOOLROOT)/m68k-amigaos/sys-include \
             -isystem $(TOOLROOT)/m68k-amigaos/include
-leakcheck: build/ac3probe.h
+leakcheck: build/ac3probe.h build/aacprobe.h
 	@mkdir -p $(LC_DIR)
 	@$(PYTHON) tools/leakcheck/mkshim.py $(TOOLROOT)/m68k-amigaos/ndk-include $(LC_DIR)
 	@echo "  CLANG --analyze ($(words $(LC_SRCS)) files)"
@@ -449,7 +463,7 @@ build/ptrpath: tools/ptrpath/ptrpath.c
 	@$(CC) -O2 -m68020-60 -noixemul -Wall -Wno-pointer-sign -s -o $@ $< -lamiga
 ptrpath: build/ptrpath
 
-test: check-formats check-syscalls check-libs catalogs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
+test: check-formats check-syscalls check-libs catalogs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-aac68k test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
 	@rm -rf build/vt && mkdir -p build/vt
@@ -722,6 +736,41 @@ mpgalib: $(MPGALIB) $(MPGALIB060)
 test-mpga: $(MPGALIB) $(MPGALIB060)
 	@$(MAKE) --no-print-directory -C extras/mpga test
 
+# ambaac.library and ambaacfpu.library: AAC decoded by the 680x0 itself
+# (FAAD2 2.11.2, GPL; ambaudio's track reader) where it keeps up (aac68k.c
+# times them): an emulator's JIT, a PiStorm. ambaac.library is FAAD2's
+# fixed point (68020 and up), ambaacfpu.library its floating point (a
+# 68040 or 68060's FPU). Their own project (extras/aac68k, a git
+# submodule: github.com/luvwagn/aac.library, GPL-3: its source there, not
+# in the archive); built by its own Makefile, its test (the
+# fixtures against faad on the host, and through ambaac.library on a
+# 68020 under vamos) part of make test.
+AACLIB    = extras/aac68k/build/ambaac.library
+AACFPULIB = extras/aac68k/build/ambaacfpu.library
+AAC_DEPS  = $(wildcard extras/aac68k/src/*.c extras/aac68k/src/*.h extras/aac68k/src/*.s \
+              extras/aac68k/src/port/*.h extras/aac68k/src/port/aar/*.h extras/aac68k/include/*/*.h \
+              extras/aac68k/third_party/faad2/libfaad/*.[ch]) extras/aac68k/Makefile
+$(AACLIB) $(AACFPULIB) &: $(AAC_DEPS)
+	@$(MAKE) --no-print-directory -C extras/aac68k build/ambaac.library build/ambaacfpu.library
+aaclib: $(AACLIB) $(AACFPULIB)
+test-aac68k: $(AACLIB) $(AACFPULIB) build/aac68k_68k
+	@$(MAKE) --no-print-directory -C extras/aac68k test
+	@mkdir -p build/aac68k/prog/Libs
+	@cp $(AACLIB) build/aac68k/prog/Libs/
+	@cp build/aac68k_68k extras/aac68k/tests/fixtures/lc44s.m4a build/aac68k/prog/
+	@want=$$(grep '^lc44s.m4a:' extras/aac68k/build/hostfix/crc.txt | head -1 | sed 's/.*crc //'); \
+		cd build/aac68k && vamos -C 68020 -m 8192 -s 64 -V prog:$(abspath build/aac68k/prog) \
+		-- prog:aac68k_68k prog:lc44s.m4a $$want > ../test-aac68k.txt 2>&1 \
+		&& grep -q "aac68k tests passed" ../test-aac68k.txt \
+		&& echo "  CHECK aac68k.c: the probe, a track through ambaac.library (vamos) ok" \
+		|| (cat ../test-aac68k.txt; exit 1)
+
+# aac68k.c under vamos (tests/aac68k_68k.c)
+build/aac68k_68k: tests/aac68k_68k.c src/aac68k.c src/aac68k.h src/ownlib.c src/util.c src/amb.h build/aacprobe.h
+	@mkdir -p build
+	@$(CC) -O2 $(CPU) -noixemul -Wall -Isrc -Ibuild -Iextras/aac68k/include -DAMB_NO_EXPUNGE \
+		-o $@ tests/aac68k_68k.c src/aac68k.c src/ownlib.c src/util.c
+
 # a beets library (beets.c) read on a 68020 through ambsql.library, from
 # a small library made for it (tests/mkbeets.py)
 build/beets_68k: tests/beets_68k.c src/beets.c src/util.c src/ownlib.c src/radiocsv.c src/amb.h $(SQLIB)
@@ -886,7 +935,7 @@ aminet-check: Ambiance.readme tools/aminet_readme.py tools/aminet_check.py $(AMI
 
 EXTRAS = extras/aminet/modplug-68k.lha extras/aminet/xfdmaster.lha
 lha: $(TARGET) Ambiance.readme $(ICONS) docs/install.info docs/Install-Ambiance $(FONT_FILES) \
-     $(SMOOTH_FILES) $(CJK_FILES) $(LICENCES) build/catalogs/.built $(EXTRAS) $(SQLIB) $(DVDLIB) $(AC3LIB) $(AC3FPULIB) $(MPGALIB) $(MPGALIB060) $(MPEGVLIB) \
+     $(SMOOTH_FILES) $(CJK_FILES) $(LICENCES) build/catalogs/.built $(EXTRAS) $(SQLIB) $(DVDLIB) $(AC3LIB) $(AC3FPULIB) $(MPGALIB) $(MPGALIB060) $(AACLIB) $(AACFPULIB) $(MPEGVLIB) \
      assets/certs/cacert.pem
 	@echo "  LHA   $(LHA_NAME)"
 	@rm -rf build/lha
@@ -925,6 +974,11 @@ lha: $(TARGET) Ambiance.readme $(ICONS) docs/install.info docs/Install-Ambiance 
 	@# extras/mpga
 	@cp $(MPGALIB) $(MPGALIB060) $(LHA_DIR)/Libs/
 	@cp extras/mpga/LICENSE $(LHA_DIR)/Licences/ambmpega.library.txt
+	@# ambaac.library and ambaacfpu.library (AAC by the 680x0: FAAD2,
+	@# GPL; their source at github.com/luvwagn/aac.library), extras/aac68k
+	@cp $(AACLIB) $(AACFPULIB) $(LHA_DIR)/Libs/
+	@cp extras/aac68k/LICENSE $(LHA_DIR)/Licences/ambaac.library.txt
+	@cp extras/aac68k/third_party/faad2/COPYING $(LHA_DIR)/Licences/FAAD2.txt
 	@# mpegv.library (MPEG-1 and MPEG-2 by the CPU: libmpeg2, GPL-3; its source
 	@# at github.com/luvwagn/mpegv.library), extras/mpegv
 	@cp $(MPEGVLIB) $(LHA_DIR)/Libs/
