@@ -418,6 +418,18 @@ flacdec.library, rápido o suficiente
 MSG_748668C9
   Plex: FLAC convertido em MP3 aqui
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+descodificado no ARM da ZZ9000 (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+requer o firmware e os drivers 3.0 da ZZ9000
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+requer uma ZZ9000
+; needs a ZZ9000
 MSG_72380C4A
 Leitores de módulos: %ld (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)
@@ -2137,6 +2149,9 @@ MSG_54019F41
 MSG_07A36F34
 Não foi possível ler
 ; Could not be read
+MSG_2F075EA3
+A unidade Music do AHI usa o driver do UAE, só para emuladores: escolha um modo Paula nas preferências do AHI
+; AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
 MSG_59B9295C
 O servidor da estação não foi encontrado (DNS)
 ; The station's server could not be found (DNS)

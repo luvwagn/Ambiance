@@ -418,6 +418,18 @@ flacdec.library, 충분히 빠름
 MSG_748668C9
   Plex: FLAC을 여기서 MP3로 변환
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+ZZ9000의 ARM에서 디코딩 (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+ZZ9000 펌웨어와 드라이버 3.0이 필요함
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+ZZ9000이 필요함
+; needs a ZZ9000
 MSG_72380C4A
 모듈 플레이어: %ld개 (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)
@@ -2137,6 +2149,9 @@ MSG_54019F41
 MSG_07A36F34
 읽을 수 없음
 ; Could not be read
+MSG_2F075EA3
+AHI의 Music 유닛이 에뮬레이터 전용인 UAE 드라이버를 사용합니다: AHI 환경설정에서 Paula 모드를 고르세요
+; AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
 MSG_59B9295C
 방송국 서버를 찾을 수 없습니다 (DNS)
 ; The station's server could not be found (DNS)

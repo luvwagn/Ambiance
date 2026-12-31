@@ -4,6 +4,7 @@
  */
 #include "zz9k.h"
 #include "amb.h"
+#include "aarplay.h"
 #include "radiocsv.h"
 #include "plexxml.h"
 #include "jfjson.h"
@@ -1502,6 +1503,11 @@ static void build_sysinfo(struct Page *p)
     text_line(p, line);
     if (caps.flacdec && plex_tier() < 2)
         text_line(p, _("  Plex: FLAC converted to MP3 here"));
+    /* AAC: only where the ZZ9000's ARM decodes it (aarplay.c) */
+    sprintf(line, _("AAC: %s"), caps.ambaudio ? _("decoded on the ZZ9000's ARM (ambaudio.elf)")
+                                : caps.zz9000 ? _("needs the ZZ9000's firmware and drivers 3.0")
+                                : _("needs a ZZ9000"));
+    text_line(p, line);
     if (ep_installed())
         sprintf(line, _("Module players: %ld (EaglePlayer, DeliTracker)"), (long)ep_players());
     else
@@ -6032,6 +6038,8 @@ static void np_redraw_all(void)
 #define RESUME_FILE "ENVARC:Ambiance/Resume"
 #define RESUME_MAX  (512L * 1024)
 
+static BOOL test_ran;                /* a debug test run (TestPlay): resume left as it was */
+
 static void resume_store(void)
 {
     struct Process *me = (struct Process *)FindTask(NULL);
@@ -6040,6 +6048,10 @@ static void resume_store(void)
     char line[160];
     BPTR fh;
     LONG i;
+    if (test_ran) {
+        amb_log("resume", "left as it was (a test run)");
+        return;
+    }
     me->pr_WindowPtr = (APTR)-1;
     if (!mp_loaded() || !np.list.pool || np.idx < 0 || np.idx >= np.list.count) {
         DeleteFile((CONST_STRPTR)RESUME_FILE);  /* nothing: none next time */
@@ -6548,6 +6560,64 @@ static void flac_slow_check(void)
     amb_log("track", "FLAC: dropouts - this Amiga cannot decode it in time");
     set_msg(np_local() ? _("This Amiga is too slow to decode FLAC smoothly")
                        : _("Too slow for FLAC: try Request lower quality audio"));
+}
+
+/* For testing without anyone at the Amiga, with Debug's log on only:
+ * ENV:Ambiance/TestPlay names a music file to play as if chosen from a
+ * list, and ENV:Ambiance/TestQuit the seconds after which Ambiance quits.
+ * Both are read once and deleted. */
+static ULONG test_quit_at, test_seek_at, test_seek_to;
+static char test_path[300], test_name[64], test_fmt[8];
+
+static void test_start(void)
+{
+    char path[300], buf[16], err[200], m[400];
+    if (!amb_log_path())
+        return;
+    if (GetVar((CONST_STRPTR)"Ambiance/TestQuit", (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+        DeleteVar((CONST_STRPTR)"Ambiance/TestQuit", GVF_GLOBAL_ONLY);
+        test_quit_at = time_ms() + (ULONG)amb_num(buf) * 1000;
+        if (!test_quit_at)
+            test_quit_at = 1;
+    }
+    if (GetVar((CONST_STRPTR)"Ambiance/TestSeek", (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+        char *c = strchr(buf, ',');     /* "after,to": seconds */
+        DeleteVar((CONST_STRPTR)"Ambiance/TestSeek", GVF_GLOBAL_ONLY);
+        if (c) {
+            *c = 0;
+            test_seek_at = time_ms() + (ULONG)amb_num(buf) * 1000;
+            test_seek_to = (ULONG)amb_num(c + 1) * 1000;
+        }
+    }
+    if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
+        return;
+    DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
+    test_ran = TRUE;
+    /* a file's path, an http:// URL, or a Plex part's key (/library/parts/
+     * ...: on the server chosen, with its token), as stored */
+    if (!strncmp(path, "/library/", 9) && plex.host[0]) {
+        sprintf(test_path, "http://%.63s:%lu%.180s", plex.host, (unsigned long)plex.port, path);
+        if (plex.token[0]) {
+            amb_strlcat(test_path, strchr(path, '?') ? "&X-Plex-Token=" : "?X-Plex-Token=",
+                        sizeof(test_path));
+            amb_strlcat(test_path, plex.token, sizeof(test_path));
+        }
+    } else {
+        amb_strlcpy(test_path, path, sizeof(test_path));
+    }
+    {
+        char *q = strchr(path, '?');        /* a URL's query (a key) stays out of the log */
+        if (q)
+            *q = 0;
+    }
+    amb_strlcpy(test_name, (const char *)FilePart((STRPTR)path), sizeof(test_name));
+    amb_strlcpy(test_fmt, song_format(path), sizeof(test_fmt));
+    err[0] = 0;
+    if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(), 0, 0, err,
+                      sizeof(err)))
+        mp_play(err, sizeof(err));
+    sprintf(m, "TestPlay %.180s: %.200s", path, err[0] ? err : "started");
+    amb_log("test", m);
 }
 
 static void np_tick(void)
@@ -14697,7 +14767,18 @@ static int app_main(void)
     }
     load_sound_out();
     load_folders();
-    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec);   /* what music lists show */
+    {
+        /* AAC: decoded on the ZZ9000's ARM by ambaudio.elf, where the card
+         * runs AAR apps (aarplay.c) */
+        char why[200];
+        caps.ambaudio = caps.zz9000 && aac_probe(why, sizeof(why));
+        if (caps.zz9000)
+            amb_log("aac", why);
+    }
+    songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec, caps.ambaudio);  /* what music lists show */
+    st_can_aac(caps.ambaudio);
+    plex.aac = caps.ambaudio;       /* Plex's and Jellyfin's AAC, as stored (push mode) */
+    st_set_emulator(caps.emulator);
     load_net_if();                  /* after: the interface's address, toward the server */
     load_radio_settings();
     ags_init(&ags);
@@ -14788,7 +14869,25 @@ static int app_main(void)
         note_style();
     }
 
+    test_start();                   /* (Debug only: ENV:Ambiance/TestPlay, TestSeek, TestQuit) */
     while (running) {
+        if (test_quit_at && (LONG)(time_ms() - test_quit_at) >= 0) {
+            amb_log("test", "TestQuit's time: quitting");
+            break;
+        }
+        if (test_seek_at && (LONG)(time_ms() - test_seek_at) >= 0) {
+            /* as a seek in a music file does (np_track_from): the file
+             * again, from there */
+            char m[160], err[100];
+            test_seek_at = 0;
+            err[0] = 0;
+            if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(),
+                              test_seek_to, 0, err, sizeof(err)))
+                mp_play(err, sizeof(err));
+            sprintf(m, "TestSeek: to %lu s: %.100s", (unsigned long)(test_seek_to / 1000),
+                    err[0] ? err : "started");
+            amb_log("test", m);
+        }
         if (gfx_close_asked)
             break;                  /* the window's close gadget (the viewer saw it, say) */
         np_menu_sync();             /* (the menu's Now playing entry) */

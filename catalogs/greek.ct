@@ -418,6 +418,18 @@ flacdec.library, αρκετά γρήγορο
 MSG_748668C9
   Plex: FLAC σε MP3 εδώ
 ;   Plex: FLAC converted to MP3 here
+MSG_62C7B96E
+AAC: %s
+; AAC: %s
+MSG_7EC95B42
+αποκωδικοποιείται στον ARM της ZZ9000 (ambaudio.elf)
+; decoded on the ZZ9000's ARM (ambaudio.elf)
+MSG_6CD82B08
+χρειάζεται firmware και drivers 3.0 της ZZ9000
+; needs the ZZ9000's firmware and drivers 3.0
+MSG_636B05AE
+χρειάζεται ZZ9000
+; needs a ZZ9000
 MSG_72380C4A
 Players: %ld (EaglePlayer, DeliTracker)
 ; Module players: %ld (EaglePlayer, DeliTracker)
@@ -2137,6 +2149,9 @@ MSG_54019F41
 MSG_07A36F34
 Δεν διαβάστηκε
 ; Could not be read
+MSG_2F075EA3
+Η μονάδα Music του AHI έχει τον οδηγό του UAE (μόνο για εξομοιωτές): διαλέξτε Paula στις ρυθμίσεις του AHI
+; AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
 MSG_59B9295C
 Ο server του σταθμού δεν βρέθηκε (DNS)
 ; The station's server could not be found (DNS)

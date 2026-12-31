@@ -75,7 +75,9 @@ Music (Plex)
 - Plex converts each track to an MP3 this Amiga can decode: 22 kHz mono
   on a 68020/030, 24 kHz stereo on a 68040/060, at a higher bitrate on a
   fast one. On a fast Amiga with flacdec.library, MP3 and FLAC tracks
-  play as stored. Plain HTTP on your own network: no AmiSSL needed.
+  play as stored; with a ZZ9000 (firmware and drivers 3.0), AAC tracks
+  too, decoded on the card's ARM (Jellyfin's likewise). Plain HTTP on
+  your own network: no AmiSSL needed.
 - Servers are found on the network by the Plex platform's own discovery (GDM).
   With AmiSSL 5 or 6, sign in at plex.tv by a code entered at plex.tv/link on
   a phone or computer: no token to copy, and your account's servers are listed
@@ -108,7 +110,9 @@ Music (files)
   inside are listed (in a folder of more than 64 folders, all of them).
   Fire plays a file with the rest of its folder as
   the playlist, with seeking. FLAC needs flacdec.library; a 68020/030
-  plays it in mono at about 22 kHz.
+  plays it in mono at about 22 kHz. AAC (.m4a, .m4b, .aac) plays on an
+  Amiga with a ZZ9000 and its firmware and drivers 3.0: it is decoded on
+  the card's ARM (Libs/ambaudio.elf), and listed only there.
 - Beside the list: the file's title, artist, album and year (ID3 tags,
   FLAC's comments, AIFF and 8SVX names), its format and length, and its
   cover: the folder's cover file (cover, folder or front .png or .jpg) or
@@ -410,6 +414,16 @@ Not there yet
 
 History
 -------
+0.9.9  AAC: .m4a, .m4b and .aac files, and a beets library's AAC tracks,
+       play on an Amiga with a ZZ9000 and its firmware and drivers 3.0:
+       decoded on the card's ARM (Libs/ambaudio.elf, about 22 times
+       faster than real time on the card) and brought to Paula's rate
+       there, then played through Paula or AHI like any track. About >
+       System information says whether AAC can be played.
+       Plex's and Jellyfin's AAC tracks play as stored there too (no
+       longer converted to MP3 by the server): Ambiance fetches the file
+       and hands its bytes to the ARM as it asks for them (ambaudio.elf
+       0.5), seeking included.
 0.9.8  Settings > Sound: Paula's low-pass filter on or off (the power
        LED dims with it off); greyed with AHI, which has its own.
        With an MHI driver the page says that MP3 plays through the
@@ -535,6 +549,12 @@ FLAC is decoded by flacdec.library (c) 2026 Renaud Schweingruber, with
 dr_flac by David Reid (public domain or MIT-0), where it is installed. It
 is not included: get it from Aminet, util/libs/flacdec, in its own
 unchanged archive.
+
+AAC is decoded on a ZZ9000's ARM by Libs/ambaudio.elf: FAAD2 2.11.2
+(c) Nero AG and others, GPL; ambaudio is GPL-3.0-or-later, its source at
+github.com/luvwagn/aarambaudio (Licences/ambaudio.txt). It is run through
+the card's aar.library with AAR's client code (c) BlitterStudio, MIT
+(Licences/AAR.txt).
 
 Fonts: Pixelify Sans (c) The Pixelify Sans Project Authors, Galmuri
 (c) 2019-2025 Lee Minseo, Ark Pixel Font (c) 2021 TakWolf, Rubik

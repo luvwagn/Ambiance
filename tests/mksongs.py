@@ -34,6 +34,13 @@ vhdr = struct.pack('>IIIHBBI', 8363, 0, 32, 8363, 1, 0, 0x10000)
 body = b'8SVX' + chunk_be(b'VHDR', vhdr) + chunk_be(b'NAME', b'Sample') + chunk_be(b'BODY', b'\x20' * 8363)
 mk(f'{root}/Loose/sample.8svx', b'FORM' + struct.pack('>I', len(body)) + body)
 
+# AAC: an M4A's first box, an M4B and an ADTS frame header (listed only
+# where a ZZ9000's ARM decodes AAC; never decoded here)
+ftyp = struct.pack('>I', 24) + b'ftypM4A ' + struct.pack('>I', 0) + b'M4A mp42'
+mk(f'{root}/Aac/a.m4a', ftyp)
+mk(f'{root}/Aac/b.m4b', ftyp)
+mk(f'{root}/Aac/c.aac', bytes([0xff, 0xf1, 0x50, 0x80, 0x02, 0x1f, 0xfc]))
+
 # MP3: ID3v2.3 (title, artist, album, year, track, APIC), then a Xing frame
 def frame(fid, data): return fid + struct.pack('>IH', len(data), 0) + data
 png = b'\x89PNG\r\n\x1a\n' + b'P' * 200

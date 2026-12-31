@@ -49,10 +49,16 @@ SRCS = src/main.c src/mpgthumb.c src/details.c src/lvhost.c src/gfx.c src/view.c
        src/vis.c src/visflow.c src/amphost.c src/vistab.c src/cpucheck.c src/anim.c src/animdec.c src/animdraw.c src/beets.c \
        src/jpgthumb.c src/shrink.c src/iconify.c src/zz9k.c src/vprobe.c src/video.c src/tspack.c \
        src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
-       src/classic/input.c
+       src/classic/input.c src/aarplay.c
 # jdec twice, for the 68060 and for the 68020-68040: see build/jdec060.o
 JDEC_OBJS = build/jdec060.o build/jdec020.o build/jdec_cpu.o
 OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o build/animdraw68k.o build/c2p68k.o build/pens68k.o build/ham8_68k.o $(JDEC_OBJS) build/shrink68k.o
+# AAC on the ZZ9000's ARM: AAR's MIT client (extras/aar, the serving loop
+# built as its own two files; the rest it includes) runs ambaudio.elf
+# (extras/ambaudio), src/aarplay.c
+AAR_INC = -Iextras/aar/client/include -Iextras/aar/include
+OBJS += build/aar_serve.o build/aar_serve_core.o
+build/aarplay.o: CFLAGS += $(AAR_INC)
 # AmiSSL 6 as well as 5: src/tls.c compiled again against AmiSSL 6.1's SDK
 # headers (extras/amissl6, Apache 2.0), its functions tls6_; tls.o opens
 # AmiSSL 6 where it is installed, else 5 (nothing of AmiSSL linked in)
@@ -280,6 +286,14 @@ test-layout: $(LT_DIR)/test_layout
 	@cd $(LT_DIR) && vamos -C 68020 test_layout > ../test-layout.txt && grep -q "^0 failed" ../test-layout.txt \
 		&& echo "  CHECK layout libraries found, opened, the wrong one refused ok" || (cat ../test-layout.txt; exit 1)
 
+build/aar_serve.o: extras/aar/client/serve/aar_serve.c $(wildcard extras/aar/client/serve/*.[ch])
+	@echo "  CC    $@ (AAR)"
+	@mkdir -p $(dir $@)
+	@$(CC) -std=gnu11 -Os $(CPU) -noixemul -w $(AAR_INC) -c -o $@ $<
+build/aar_serve_core.o: extras/aar/client/serve/aar_serve_core.c $(wildcard extras/aar/client/serve/*.[ch])
+	@echo "  CC    $@ (AAR)"
+	@mkdir -p $(dir $@)
+	@$(CC) -std=gnu11 -Os $(CPU) -noixemul -w $(AAR_INC) -c -o $@ $<
 build/tls6.o: src/tls.c src/amb.h $(VERSION_STAMP)
 	@echo "  CC    $@ (AmiSSL 6)"
 	@$(CC) -I$(AMISSL6_INC) $(CFLAGS) -DTLS_V6 -c -o $@ $<
@@ -355,6 +369,7 @@ check-syscalls: $(SRCS) src/amb.h build/ac3probe.h $(ZZ9K_SDK_STAMP)
 	@mkdir -p $(ASM_DIR)
 	@set -e; for f in $(SRCS); do \
 		$(CC) $(CFLAGS) $$( [ $$f = src/zz9k.c ] && echo '$(ZZ9K_CFLAGS)' ) \
+		  $$( [ $$f = src/aarplay.c ] && echo '$(AAR_INC)' ) \
 		  -S -o $(ASM_DIR)/$$(basename $$f .c).s $$f; done
 	@$(PYTHON) tools/check_syscalls.py --selftest
 	@$(PYTHON) tools/check_syscalls.py $(addprefix $(ASM_DIR)/,$(notdir $(SRCS:.c=.s)))
@@ -385,7 +400,7 @@ LC_FLAGS  = --target=m68k-unknown-linux-gnu -mcpu=68020 -fpack-struct=2 -nostdin
             -Xanalyzer -analyzer-disable-checker=deadcode \
             -D__AMIGA__ -Damigaos -D__mc68020__ \
             -include $(LC_DIR)/shim.h -I$(LC_DIR)/ov -Isrc -Ibuild -Isrc/sqlib/include -Iextras/dvdnav/include \
-            -Iextras/ac3/include -Iextras/mpegv/include \
+            -Iextras/ac3/include -Iextras/mpegv/include $(AAR_INC) \
             -isystem $(TOOLROOT)/m68k-amigaos/libnix/include \
             -isystem $(wildcard $(TOOLROOT)/lib/gcc/m68k-amigaos/*/include) \
             -isystem $(TOOLROOT)/m68k-amigaos/ndk-include -isystem $(TOOLROOT)/m68k-amigaos/sys-include \
@@ -434,7 +449,7 @@ build/ptrpath: tools/ptrpath/ptrpath.c
 	@$(CC) -O2 -m68020-60 -noixemul -Wall -Wno-pointer-sign -s -o $@ $< -lamiga
 ptrpath: build/ptrpath
 
-test: check-formats check-syscalls check-libs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
+test: check-formats check-syscalls check-libs catalogs test-spu test-ham8 build/test_ags build/test_igame build/test_whdinst build/test_songs build/test_fft test-replayer test-radio test-igame test-plex test-jf test-lkit test-showcase test-horizon test-layout test-animdraw test-c2p test-shrink test-beets test-dvd-host test-dvdiso test-tspack test-tscard test-dvd test-ac3 test-mpga test-mpegv
 	@# git keeps no empty folders: the fixtures' own (empty AGS menus) made again
 	@while IFS= read -r d; do mkdir -p "$$d"; done < tests/fixtures/empty-dirs.txt
 	@rm -rf build/vt && mkdir -p build/vt
@@ -915,6 +930,11 @@ lha: $(TARGET) Ambiance.readme $(ICONS) docs/install.info docs/Install-Ambiance 
 	@cp $(MPEGVLIB) $(LHA_DIR)/Libs/
 	@cp extras/mpegv/LICENSE $(LHA_DIR)/Licences/mpegv.library.txt
 	@cp extras/sqlite/LICENSE.md $(LHA_DIR)/Licences/SQLite.txt
+	@# ambaudio.elf (AAC on the ZZ9000's ARM: FAAD2, GPL; its source at
+	@# github.com/luvwagn/aarambaudio), run by aar.library; AAR's client, MIT
+	@cp extras/ambaudio/ambaudio.elf $(LHA_DIR)/Libs/
+	@cp extras/ambaudio/LICENSE.GPL-3 $(LHA_DIR)/Licences/ambaudio.txt
+	@cp extras/aar/LICENSE $(LHA_DIR)/Licences/AAR.txt
 	@# Mozilla's root certificates (certifi's cacert.pem, MPL 2.0): what
 	@# HTTPS checks a server's certificate with (tls.c), AmiSSL's own or not
 	@mkdir -p $(LHA_DIR)/Certs

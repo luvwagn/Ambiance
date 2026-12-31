@@ -243,8 +243,10 @@ void jf_request(const char *key, LONG start, char *out, LONG max)
                      "&recursive=true&sortBy=ProductionYear,SortName&fields=ChildCount", jf.uid, id);
         break;
     case 't':
-        sprintf(out, "/Items?userId=%s&parentId=%.40s&sortBy=ParentIndexNumber,IndexNumber,SortName",
-                jf.uid, id);
+        /* (MediaStreams: each track's codec, so only real AAC plays as
+         * stored: ALAC in an .m4a is converted by the server) */
+        sprintf(out, "/Items?userId=%s&parentId=%.40s&sortBy=ParentIndexNumber,IndexNumber,SortName"
+                     "&fields=MediaStreams", jf.uid, id);
         break;
     case 'F':
         if (key[2] == 'w') {
@@ -407,7 +409,9 @@ static int item(void *ctx, const struct JfItem *it)
         char codec[16], alb_rk[48], art_rk[48];
         text(it->artist[0] ? it->artist : it->album_artist, by, sizeof(by));
         text(it->album, album, sizeof(album));
-        amb_strlcpy(codec, it->container, sizeof(codec));
+        /* the audio stream's codec where the server said it (aac, alac,
+         * mp3, flac), else the container's name */
+        amb_strlcpy(codec, it->codec[0] ? it->codec : it->container, sizeof(codec));
         if (it->album_image[0] && it->album_id[0])
             sprintf(thumb, "~I%.36s/%.36s", it->album_id, it->album_image);
         alb_rk[0] = art_rk[0] = 0;

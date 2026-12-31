@@ -40,6 +40,7 @@
 #include <proto/mpegv.h>
 #include "vprobe.h"
 #include "dvdplay.h"
+#include "aarplay.h"
 #include "spu.h"
 #include "video.h"
 #include <libraries/ac3.h>
@@ -464,7 +465,8 @@ typedef char access_size_check[sizeof(MPEGA_ACCESS) == 16 ? 1 : -1];
 static struct {
     /* set before the process starts, then its */
     char url[2048];                 /* a Plex conversion's is long */
-    struct Process *proc;
+    struct Process *proc;           /* NULL once it has gone (it clears it, under Forbid) */
+    volatile BOOL alive;            /* set before it starts, cleared as it goes */
     volatile BOOL quit;
     volatile BYTE sig;              /* the process's: Paula wants a half */
     /* the connection (the process's) */
@@ -554,6 +556,7 @@ static struct {                     /* st_start_video's */
 } vid_next;
 
 static BOOL use_ahi;                /* Settings > Sound: AHI (st_use_ahi) */
+static ULONG ahi_music_hz;            /* the rate AHI's Music unit mixes at (st_use_ahi), 0 unknown */
 static BOOL paula14_on;             /* Settings > Sound: Paula's 14 bits (st_use_paula14) */
 static char mhi_driver[160];        /* Settings > Sound: MP3 by this MHI driver ("" mpega) */
 static BOOL card_mpega;             /* mpega.library is the ZZ9000 SDK's: it decodes on the card */
@@ -762,6 +765,30 @@ static void paula_stop(void)
  * other is queued after it and the process woken to fill it. */
 #define AHI_FRAMES 4096
 struct Library *AHIBase;
+static BOOL on_emulator;                /* (st_set_emulator) */
+
+void st_set_emulator(BOOL on)
+{
+    on_emulator = on;
+}
+
+/* AHI's default mode (its Music unit) one that can play here, asked of
+ * AHI's mode database before AllocAudio, which with UAE's driver on a real
+ * Amiga is not to be trusted: why it cannot in why. AHIBase open. */
+BOOL st_ahi_mode_ok(char *why, LONG max)
+{
+    char drv[40];
+    drv[0] = 0;
+    AHI_GetAudioAttrs(AHI_DEFAULT_ID, NULL, AHIDB_BufferLen, sizeof(drv), AHIDB_Driver, (ULONG)drv,
+                      TAG_DONE);
+    if (!on_emulator && !amb_stricmp(drv, "uae")) {
+        amb_strlcpy(why, _("AHI's Music unit uses UAE's driver, for emulators only: "
+                           "choose a Paula mode in AHI's Preferences"), max);
+        amb_log("sound", "AHI: its Music unit's mode is uae.audio's, and this is not UAE: not used");
+        return FALSE;
+    }
+    return TRUE;
+}
 static struct {
     struct MsgPort *port;
     struct AHIRequest *io;
@@ -892,6 +919,8 @@ static BOOL ahi_start_(void)
         return FALSE;
     ah.open = TRUE;
     AHIBase = (struct Library *)ah.io->ahir_Std.io_Device;
+    if (!st_ahi_mode_ok(st.err, sizeof(st.err)))
+        return FALSE;
     ah.task = FindTask(NULL);
     ah.hook.h_Entry = (HOOKFUNC)(APTR)ahi_soundfunc;
     t[0].ti_Tag = AHIA_AudioID;
@@ -1468,6 +1497,10 @@ static void ping_url(const char *url)
 }
 
 /* Connected to the stream (redirects and playlists followed). */
+static LONG open_status;            /* the last response's status (200, 206...) */
+static BOOL aac_ctype;              /* its Content-Type was AAC's (MP4, M4A, AAC) */
+static BOOL aac_ok;                 /* aar.library and ambaudio.elf (caps: st_can_aac) */
+
 static BOOL open_stream(void)
 {
     static char url[2048], path[2048], req[2600];
@@ -1528,6 +1561,7 @@ static BOOL open_stream(void)
             fail(st.quit ? "Stopped" : "The request could not be sent");
             return FALSE;
         }
+        aac_ctype = FALSE;
         if (!(status = read_headers(hdr, sizeof(hdr)))) {
             fail(st.err[0] ? st.err : st.finite ? "The server sent no answer we understand"
                                     : "The station sent no answer we understand");
@@ -1549,6 +1583,7 @@ static BOOL open_stream(void)
             hop--;
             continue;
         }
+        open_status = status;
         if (status != 200 && !(status == 206 && st.range_from)) {
             sprintf(v, _("%s answered %ld"), st.finite ? _("The server") : _("The station"), (long)status);
             fail(v);
@@ -1596,8 +1631,11 @@ static BOOL open_stream(void)
                 sock_close();
                 continue;
             }
+            /* a server's AAC, as stored, where the ZZ9000's ARM decodes it */
+            aac_ctype = st.finite && aac_ok &&
+                        (strstr(v, "mp4") || strstr(v, "aac") || strstr(v, "m4a") || strstr(v, "m4b"));
             if (!strstr(v, "mpeg") && !strstr(v, "mp3") && !strstr(v, "octet") &&
-                !(st.finite && strstr(v, "flac"))) {
+                !(st.finite && strstr(v, "flac")) && !aac_ctype) {
                 sprintf(req, _("%s sends %s, not MP3"), st.finite ? _("The server") : _("The station"), v);
                 fail(req);
                 return FALSE;
@@ -2209,6 +2247,7 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
         frames = 1024;
     if (prebuf > FIFO_N / 2)
         prebuf = FIFO_N / 2;
+    st.quiet = FALSE;
     while (!st.quit) {
         LONG n, i;
         ULONG o;
@@ -2229,6 +2268,7 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
                 st.state = ST_PLAYING;      /* shorter than the prebuffer: it plays now */
                 out_start();
             }
+            st.quiet = TRUE;                /* (the last half short: the end, no dropout) */
             break;                          /* the end: what is left plays out */
         }
         o = st.f_in;
@@ -2318,6 +2358,227 @@ out:
         FLACDecClose(dec);
     CloseLibrary(FLACDecBase);
     FLACDecBase = NULL;
+}
+
+/* ---------------------------------------------------------- AAC
+ * An AAC file here (M4A, ADTS: beets' and Music's) decoded on the ZZ9000's
+ * ARM by ambaudio.elf (aarplay.c): it reads the file itself, its PCM comes
+ * back already at Paula's rate (halved on the ARM) and as many channels as
+ * Paula plays here, 16-bit, into the FIFO as FLAC's does. */
+static char aac_err[160];
+
+void st_can_aac(BOOL on)
+{
+    aac_ok = on;
+}
+
+/* An MP4/M4A ('ftyp' after the box's size) or ADTS (two frame marks) file */
+static BOOL is_aac(void)
+{
+    const UBYTE *b;
+    while (st.nb_len - st.nb_pos < 12)
+        if (!net_more())
+            break;
+    if (st.nb_len - st.nb_pos < 8)
+        return FALSE;
+    b = (const UBYTE *)st.nb + st.nb_pos;
+    if (!memcmp(b + 4, "ftyp", 4))
+        return TRUE;
+    return b[0] == 0xff && (b[1] & 0xf6) == 0xf0 && song_is_aac_name(st.url);
+}
+
+/* While aarplay waits for the ARM: Paula's (or AHI's) wants met */
+static void aac_idle(ULONG got)
+{
+    if (got & (1UL << st.sig))
+        SetSignal(1UL << st.sig, 1UL << st.sig);    /* serve() takes it */
+    serve();
+}
+
+static LONG aac_frames(APTR ctx, WORD *buf, LONG frames)
+{
+    LONG fb = (LONG)st.dec_channels * 2, n;
+    aac_wake_on((struct AacPlay *)ctx, 1UL << st.sig);  /* AHI's, once it plays */
+    n = aac_read((struct AacPlay *)ctx, (UBYTE *)buf, (ULONG)(frames * fb), aac_err, sizeof(aac_err));
+    if (n < 0) {
+        amb_strlcpy(st.err, aac_err, sizeof(st.err));
+        return 0;
+    }
+    return n / fb;
+}
+
+/* An AAC track, start to end (from st.skip_ms in, for a seek) */
+/* ---- a server's AAC (push mode): the connection's bytes for the ARM, as it
+ * asks for them (aarplay.c), the same connection code as everything else */
+static ULONG aacf_pos;              /* the file offset of the next byte taken */
+static BOOL aacf_end;
+static LONG aacf_status;
+
+static LONG aacf_take(UBYTE *dst, ULONG max, LONG *status)
+{
+    LONG r;
+    if (st.nb_pos < st.nb_len) {
+        ULONG k = st.nb_len - st.nb_pos;    /* what came with the headers, first */
+        if (k > max)
+            k = max;
+        CopyMem(st.nb + st.nb_pos, dst, k);
+        st.nb_pos += k;
+        aacf_pos += k;
+        return (LONG)k;
+    }
+    if (aacf_end) {
+        *status = aacf_status;
+        return -1;
+    }
+    if (st.sock < 0) {
+        r = -1;
+    } else if (st_ssl) {
+        r = tls_read(&st_tls, st_ssl, dst, (LONG)max);
+        if (r == TLS_WANT_READ || r == TLS_WANT_WRITE)
+            return 0;
+    } else {
+        r = recv(st.sock, dst, (LONG)max, 0);
+        if (r < 0 && Errno() == EWOULDBLOCK)
+            return 0;
+    }
+    if (r > 0) {
+        aacf_pos += (ULONG)r;
+        return r;
+    }
+    /* closed: the file's end, unless it said it was longer */
+    aacf_end = TRUE;
+    aacf_status = r == 0 && (!st.clen || aacf_pos >= st.clen) ? 0 : AAC_FEED_FAILED;
+    if (aacf_status) {
+        char m[120];
+        sprintf(m, "the server stopped sending at byte %lu of %lu", (unsigned long)aacf_pos,
+                (unsigned long)st.clen);
+        amb_log("track", m);
+    }
+    *status = aacf_status;
+    return -1;
+}
+
+static ULONG aacf_wait(ULONG sigs, BOOL bytes)
+{
+    fd_set fs;
+    struct timeval tv;
+    ULONG got = sigs;
+    LONG r;
+    if (bytes && (st.nb_pos < st.nb_len || (st_ssl && tls_pending(&st_tls, st_ssl) > 0)))
+        return SetSignal(0, 0) & sigs;      /* bytes here already: no waiting */
+    if (!bytes || aacf_end || st.sock < 0)
+        return Wait(sigs);
+    FD_ZERO(&fs);
+    FD_SET(st.sock, &fs);
+    tv.tv_sec = 0;
+    tv.tv_usec = 100000;
+    {
+        ULONG t = time_ms();
+        r = WaitSelect(st.sock + 1, &fs, NULL, NULL, &tv, &got);
+        slept_ms += time_ms() - t;
+    }
+    if (r < 0)
+        got = SetSignal(0, 0) & sigs;
+    return got;
+}
+
+static BOOL aacf_from(ULONG offset)
+{
+    char m[100];
+    sock_close();
+    st.nb_pos = st.nb_len = 0;
+    st.range_from = offset;
+    aacf_end = FALSE;
+    aacf_status = 0;
+    aacf_pos = offset;
+    sprintf(m, "the ARM asked for the file from byte %lu", (unsigned long)offset);
+    amb_log("track", m);
+    if (!open_stream())
+        return FALSE;
+    if (offset && open_status == 200) {
+        /* the server sent it from its start (no Range): read up to there */
+        ULONG left = offset;
+        amb_log("track", "the server sent the whole file again: reading up to there");
+        while (left) {
+            ULONG k = st.nb_len - st.nb_pos;
+            if (!k) {
+                if (!net_more())
+                    return FALSE;
+                continue;
+            }
+            if (k > left)
+                k = left;
+            st.nb_pos += k;
+            left -= k;
+        }
+    }
+    return TRUE;
+}
+
+static const struct AacFeed aac_feed = { aacf_take, aacf_wait, aacf_from };
+
+static void aac_play(void)
+{
+    struct AacPlay *p;
+    struct AacInfo in;
+    ULONG div = 1, t0 = time_ms();
+    LONG fmax = st.cpu >= 40 ? (st.ahi ? 48000 : 28000) : st.cpu >= 30 ? 24000 : 12000;
+    BOOL mono = st.cpu < 40;
+    if (st.ahi && ahi_music_hz >= 8000 && (LONG)ahi_music_hz * 2 <= fmax)
+        fmax = (LONG)ahi_music_hz * 2 - 1;  /* AHI mixing at half or less: halved on the ARM, not by AHI */
+    while (div < 4 && (LONG)(48000 / div) > fmax)
+        div *= 2;                           /* the ARM halves: 48 kHz to 24, 44.1 to 22.05 */
+    aac_err[0] = 0;
+    if (st.local) {
+        p = aac_open(st.url, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle, &st.quit, aac_err,
+                     sizeof(aac_err));
+    } else {
+        /* a server's file, its connection open at the start (st.nb holds
+         * what came with the headers) */
+        aacf_pos = 0;
+        aacf_end = FALSE;
+        aacf_status = 0;
+        p = aac_open_push(&aac_feed, st.clen, st.skip_ms, div, mono, &in, 1UL << st.sig, aac_idle,
+                          &st.quit, aac_err, sizeof(aac_err));
+    }
+    if (!p) {
+        if (!st.quit)
+            fail(aac_err[0] ? aac_err : "AAC could not be played");
+        return;
+    }
+    st.freq = in.src_rate;
+    st.channels = in.src_channels;
+    if (in.len_ms)
+        st.len_ms = in.len_ms;
+    if (in.bitrate)
+        st.bitrate = (LONG)(in.bitrate / 1000);
+    st.dec_freq = in.rate;
+    st.dec_channels = mono ? 1 : 2;
+    {
+        /* a server's URL without its query: Plex's carries the sign-in token,
+         * Jellyfin's its key, which stay out of the log */
+        char m[400], u[200], *q;
+        amb_strlcpy(u, st.url, sizeof(u));
+        if ((q = strchr(u, '?')))
+            *q = 0;
+        sprintf(m, "%s: AAC %ld Hz, %ld channel%s, %ld kbit/s, decoded on the card's ARM at %ld Hz %s "
+                   "(started in %lu ms%s%s)",
+                u, (long)in.src_rate, (long)in.src_channels, in.src_channels == 1 ? "" : "s",
+                (long)(in.bitrate / 1000), (long)in.rate, mono ? "mono" : "stereo",
+                (unsigned long)(time_ms() - t0), st.skip_ms ? ", from the time asked" : "",
+                st.local ? "" : ", its bytes from the server");
+        amb_log("track", m);
+    }
+    st.state = ST_BUFFERING;
+    pcm_loop(aac_frames, p, (UWORD)st.dec_channels, 1, mono);
+    aac_close(p);
+    {
+        char m[200];
+        sprintf(m, "%.60s: AAC played for %lu s, %lu dropout%s, to %s%s", log_name(),
+                (unsigned long)((time_ms() - t0) / 1000), (unsigned long)st.underruns,
+                st.underruns == 1 ? "" : "s", st.ahi ? "AHI" : "Paula", st.quit ? " (stopped)" : "");
+        amb_log("track", m);
+    }
 }
 
 /* ---- WAV, AIFF and 8SVX (music files here): their samples as they are
@@ -5672,6 +5933,10 @@ static void playback_main(void)
             video_run();                    /* MPEG on the ZZ9000 */
         goto out;
     }
+    if (!st.local && st.finite && aac_ok && !st.range_from && (aac_ctype || is_aac())) {
+        aac_play();                         /* a server's AAC, as stored: on the ZZ9000's ARM */
+        goto out;
+    }
     if (st.finite && !skip_id3()) {
         fail(st.err[0] ? st.err : _("The track ended before its music began"));
         goto out;
@@ -5682,6 +5947,13 @@ static void playback_main(void)
     }
     if (st.local && is_pcm()) {
         pcm_play();                         /* WAV, AIFF, 8SVX: as stored */
+        goto out;
+    }
+    if (st.local && st.finite && is_aac()) {
+        if (aac_ok)
+            aac_play();                     /* AAC: decoded on the ZZ9000's ARM */
+        else
+            fail("AAC plays only with a ZZ9000's ARM (firmware 3.0, aar.library)");
         goto out;
     }
     if (mhi_driver[0]) {
@@ -5823,6 +6095,7 @@ out:
         FreeSignal(s);
     st.sig = -1;
     Forbid();                               /* gone before st_stop goes on */
+    st.alive = FALSE;
     st.proc = NULL;
 }
 
@@ -5902,13 +6175,26 @@ BOOL st_start(const char *url, UWORD master, UWORD cpu, BOOL finite, ULONG range
     }
     st.state = ST_CONNECTING;
     st.cpu = cpu;
-    st.proc = CreateNewProcTags(NP_Entry, (ULONG)playback_main, NP_Name, (ULONG)"Ambiance playback",
-                                NP_Priority, 3, NP_StackSize, 65536, NP_WindowPtr, (ULONG)-1,
-                                TAG_DONE);
-    if (!st.proc) {
-        st_stop();
-        amb_strlcpy(err, _("Could not start the background playback process"), errmax);
-        return FALSE;
+    /* It runs above the UI's priority, so it may have run, failed and gone
+     * (clearing st.proc) before CreateNewProcTags returns here: its pointer
+     * is kept only if it is still alive, or st_stop would wait for a
+     * process that has gone (a refused AAC file read from RAM:, 30 Dec). */
+    {
+        struct Process *p;
+        st.alive = TRUE;
+        p = CreateNewProcTags(NP_Entry, (ULONG)playback_main, NP_Name, (ULONG)"Ambiance playback",
+                              NP_Priority, 3, NP_StackSize, 65536, NP_WindowPtr, (ULONG)-1, TAG_DONE);
+        Forbid();
+        if (!p)
+            st.alive = FALSE;
+        else if (st.alive)
+            st.proc = p;
+        Permit();
+        if (!p) {
+            st_stop();
+            amb_strlcpy(err, _("Could not start the background playback process"), errmax);
+            return FALSE;
+        }
     }
     return TRUE;
 }
@@ -6044,9 +6330,35 @@ void st_use_paula14(BOOL on)
     paula14_on = on;
 }
 
+/* The rate AHI's Music unit mixes at, from its prefs (ENV:Sys/ahi.prefs:
+ * the AHIU chunk of unit 255, its frequency the 9th to 12th bytes): 0 if
+ * not known. Read with Settings > Sound's choice. */
+static ULONG ahi_prefs_hz(void)
+{
+    static UBYTE b[1024];
+    BPTR fh = Open((CONST_STRPTR)"ENV:Sys/ahi.prefs", MODE_OLDFILE);
+    LONG n, i;
+    if (!fh)
+        return 0;
+    n = Read(fh, b, sizeof(b));
+    Close(fh);
+    if (n < 12 || memcmp(b, "FORM", 4) || memcmp(b + 8, "PREF", 4))
+        return 0;
+    for (i = 12; i + 8 + 12 <= n; ) {
+        ULONG len = (ULONG)b[i + 4] << 24 | (ULONG)b[i + 5] << 16 | (ULONG)b[i + 6] << 8 | b[i + 7];
+        if (!memcmp(b + i, "AHIU", 4) && len >= 12 && b[i + 8] == AHI_NO_UNIT)
+            return (ULONG)b[i + 16] << 24 | (ULONG)b[i + 17] << 16 | (ULONG)b[i + 18] << 8 | b[i + 19];
+        if (len > (ULONG)n)
+            break;
+        i += 8 + (LONG)len + (LONG)(len & 1);
+    }
+    return 0;
+}
+
 void st_use_ahi(BOOL on)
 {
     use_ahi = on;
+    ahi_music_hz = on ? ahi_prefs_hz() : 0;
 }
 
 /* What plays came over HTTPS (redirects followed: the connection it is

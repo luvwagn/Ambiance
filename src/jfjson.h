@@ -25,6 +25,7 @@ struct JfItem {
     char name[160], id[36], type[24], coll[16], media[12];
     char album[120], album_id[36], album_artist[120], artist[120], artist_id[36];
     char year[8], ticks[16], index[8], disc[8], children[8], container[16];
+    char codec[16];             /* the first audio stream's Codec (fields=MediaStreams: "aac", "alac") */
     char image[36];             /* ImageTags.Primary */
     char album_image[36];       /* AlbumPrimaryImageTag (a track's album's cover) */
     char width[8], height[8], date[24], rating[12], overview[300];
