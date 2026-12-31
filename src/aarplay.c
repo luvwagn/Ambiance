@@ -283,6 +283,12 @@ bad:
     return NULL;
 }
 
+void aac_wake_on(struct AacPlay *p, ULONG extra)
+{
+    if (p && p->idle)
+        p->extra = extra;
+}
+
 LONG aac_read(struct AacPlay *p, UBYTE *dst, ULONG max, char *err, LONG errmax)
 {
     for (;;) {

@@ -2149,6 +2149,9 @@ MSG_54019F41
 MSG_07A36F34
 Impossibile leggere
 ; Could not be read
+MSG_2F075EA3
+L'unità Music di AHI usa il driver di UAE, solo per emulatori: scegli una modalità Paula nelle preferenze di AHI
+; AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
 MSG_59B9295C
 Il server della stazione non è stato trovato (DNS)
 ; The station's server could not be found (DNS)

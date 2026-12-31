@@ -480,6 +480,10 @@ static BOOL ahi_begin(char *err, LONG errmax)
     }
     mx.aopen = TRUE;
     AHIBase = (struct Library *)mx.aio->ahir_Std.io_Device;
+    if (!st_ahi_mode_ok(err, errmax)) {
+        amb_card_unlock();
+        return FALSE;
+    }
     mx.ahook.h_Entry = (HOOKFUNC)(APTR)ahi_hook;
     mx.aqueued = -1;
     mx.afill_due = 0;

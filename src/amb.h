@@ -855,6 +855,8 @@ struct StInfo {
 void st_set_buffer(int level);
 /* AAC files play (ambaudio.elf on the ZZ9000's ARM: caps.ambaudio) */
 void st_can_aac(BOOL on);
+void st_set_emulator(BOOL on);                  /* UAE: its AHI driver allowed */
+BOOL st_ahi_mode_ok(char *why, LONG max);       /* AHI's Music unit can play here */
 void st_use_ahi(BOOL on);                  /* Settings > Sound: AHI for streams */
 BOOL st_secure(void);           /* the stream playing came over HTTPS */
 void st_use_https(BOOL on);     /* https: streams played (Settings > Networking > HTTPS, AmiSSL) */

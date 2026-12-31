@@ -2149,6 +2149,9 @@ MSG_54019F41
 MSG_07A36F34
 읽을 수 없음
 ; Could not be read
+MSG_2F075EA3
+AHI의 Music 유닛이 에뮬레이터 전용인 UAE 드라이버를 사용합니다: AHI 환경설정에서 Paula 모드를 고르세요
+; AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
 MSG_59B9295C
 방송국 서버를 찾을 수 없습니다 (DNS)
 ; The station's server could not be found (DNS)

@@ -763,6 +763,30 @@ static void paula_stop(void)
  * other is queued after it and the process woken to fill it. */
 #define AHI_FRAMES 4096
 struct Library *AHIBase;
+static BOOL on_emulator;                /* (st_set_emulator) */
+
+void st_set_emulator(BOOL on)
+{
+    on_emulator = on;
+}
+
+/* AHI's default mode (its Music unit) one that can play here, asked of
+ * AHI's mode database before AllocAudio, which with UAE's driver on a real
+ * Amiga is not to be trusted: why it cannot in why. AHIBase open. */
+BOOL st_ahi_mode_ok(char *why, LONG max)
+{
+    char drv[40];
+    drv[0] = 0;
+    AHI_GetAudioAttrs(AHI_DEFAULT_ID, NULL, AHIDB_BufferLen, sizeof(drv), AHIDB_Driver, (ULONG)drv,
+                      TAG_DONE);
+    if (!on_emulator && !amb_stricmp(drv, "uae")) {
+        amb_strlcpy(why, _("AHI's Music unit uses UAE's driver, for emulators only: "
+                           "choose a Paula mode in AHI's Preferences"), max);
+        amb_log("sound", "AHI: its Music unit's mode is uae.audio's, and this is not UAE: not used");
+        return FALSE;
+    }
+    return TRUE;
+}
 static struct {
     struct MsgPort *port;
     struct AHIRequest *io;
@@ -893,6 +917,8 @@ static BOOL ahi_start_(void)
         return FALSE;
     ah.open = TRUE;
     AHIBase = (struct Library *)ah.io->ahir_Std.io_Device;
+    if (!st_ahi_mode_ok(st.err, sizeof(st.err)))
+        return FALSE;
     ah.task = FindTask(NULL);
     ah.hook.h_Entry = (HOOKFUNC)(APTR)ahi_soundfunc;
     t[0].ti_Tag = AHIA_AudioID;
@@ -2362,6 +2388,7 @@ static void aac_idle(ULONG got)
 static LONG aac_frames(APTR ctx, WORD *buf, LONG frames)
 {
     LONG fb = (LONG)st.dec_channels * 2, n;
+    aac_wake_on((struct AacPlay *)ctx, 1UL << st.sig);  /* AHI's, once it plays */
     n = aac_read((struct AacPlay *)ctx, (UBYTE *)buf, (ULONG)(frames * fb), aac_err, sizeof(aac_err));
     if (n < 0) {
         amb_strlcpy(st.err, aac_err, sizeof(st.err));

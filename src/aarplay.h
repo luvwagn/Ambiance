@@ -37,6 +37,10 @@ struct AacPlay *aac_open(const char *path, ULONG start_ms, ULONG div, BOOL mono,
                          ULONG extra, void (*idle)(ULONG got), volatile BOOL *quit, char *err,
                          LONG errmax);
 
+/* The signals that wake it while it waits, from now on (AHI's hook takes
+ * its own signal once the sound has started). */
+void aac_wake_on(struct AacPlay *p, ULONG extra);
+
 /* Up to max bytes of S16BE frames (whole frames), waiting for some: bytes,
  * 0 at the end (or quit), -1 an error (err says it). */
 LONG aac_read(struct AacPlay *p, UBYTE *dst, ULONG max, char *err, LONG errmax);

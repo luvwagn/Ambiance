@@ -6560,7 +6560,8 @@ static void flac_slow_check(void)
  * ENV:Ambiance/TestPlay names a music file to play as if chosen from a
  * list, and ENV:Ambiance/TestQuit the seconds after which Ambiance quits.
  * Both are read once and deleted. */
-static ULONG test_quit_at;
+static ULONG test_quit_at, test_seek_at, test_seek_to;
+static char test_path[300];
 
 static void test_start(void)
 {
@@ -6573,9 +6574,19 @@ static void test_start(void)
         if (!test_quit_at)
             test_quit_at = 1;
     }
+    if (GetVar((CONST_STRPTR)"Ambiance/TestSeek", (STRPTR)buf, sizeof(buf), GVF_GLOBAL_ONLY) > 0) {
+        char *c = strchr(buf, ',');     /* "after,to": seconds */
+        DeleteVar((CONST_STRPTR)"Ambiance/TestSeek", GVF_GLOBAL_ONLY);
+        if (c) {
+            *c = 0;
+            test_seek_at = time_ms() + (ULONG)amb_num(buf) * 1000;
+            test_seek_to = (ULONG)amb_num(c + 1) * 1000;
+        }
+    }
     if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
         return;
     DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
+    amb_strlcpy(test_path, path, sizeof(test_path));
     err[0] = 0;
     if (mp_load_track(path, (const char *)FilePart((STRPTR)path), "test", song_format(path), 0,
                       plex_decoder_cpu(), 0, 0, err, sizeof(err)))
@@ -14741,6 +14752,7 @@ static int app_main(void)
     }
     songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec, caps.ambaudio);  /* what music lists show */
     st_can_aac(caps.ambaudio);
+    st_set_emulator(caps.emulator);
     load_net_if();                  /* after: the interface's address, toward the server */
     load_radio_settings();
     ags_init(&ags);
@@ -14831,11 +14843,25 @@ static int app_main(void)
         note_style();
     }
 
-    test_start();                   /* (Debug only: ENV:Ambiance/TestPlay, TestQuit) */
+    test_start();                   /* (Debug only: ENV:Ambiance/TestPlay, TestSeek, TestQuit) */
     while (running) {
         if (test_quit_at && (LONG)(time_ms() - test_quit_at) >= 0) {
             amb_log("test", "TestQuit's time: quitting");
             break;
+        }
+        if (test_seek_at && (LONG)(time_ms() - test_seek_at) >= 0) {
+            /* as a seek in a music file does (np_track_from): the file
+             * again, from there */
+            char m[160], err[100];
+            test_seek_at = 0;
+            err[0] = 0;
+            if (mp_load_track(test_path, (const char *)FilePart((STRPTR)test_path), "test",
+                              song_format(test_path), 0, plex_decoder_cpu(), test_seek_to, 0, err,
+                              sizeof(err)))
+                mp_play(err, sizeof(err));
+            sprintf(m, "TestSeek: to %lu s: %.100s", (unsigned long)(test_seek_to / 1000),
+                    err[0] ? err : "started");
+            amb_log("test", m);
         }
         if (gfx_close_asked)
             break;                  /* the window's close gadget (the viewer saw it, say) */
