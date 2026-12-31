@@ -427,10 +427,17 @@ History
        longer converted to MP3 by the server): Ambiance fetches the file
        and hands its bytes to the ARM as it asks for them (ambaudio.elf
        0.5), seeking included.
-       Without a ZZ9000's ARM, AAC files are decoded by the 680x0
-       itself (Libs/ambaac.library, FAAD2; ambaacfpu.library with a
-       68040 or 68060's FPU) where it keeps up, timed at each start: an
-       emulator's JIT, a PiStorm. About > System information says how.
+       Without a ZZ9000's ARM, AAC files and Plex's and Jellyfin's AAC
+       are decoded by the 680x0 itself (Libs/ambaac.library, FAAD2;
+       ambaacfpu.library with a 68040 or 68060's FPU) where it keeps up,
+       timed at each start: an emulator's JIT, a PiStorm. A track it
+       cannot keep up with is stopped with a message rather than left to
+       stutter. About > System information says how AAC is decoded.
+       AHI: a Music unit set to UAE's driver (uae.audio) on a real Amiga
+       is refused with a message instead of being opened (a disk image
+       moved from an emulator).
+       A track that failed the moment it started could leave Ambiance
+       on a blank screen that ignored every key; it no longer can.
 0.9.8  Settings > Sound: Paula's low-pass filter on or off (the power
        LED dims with it off); greyed with AHI, which has its own.
        With an MHI driver the page says that MP3 plays through the
