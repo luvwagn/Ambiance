@@ -544,7 +544,26 @@ static struct {
     UWORD v_w, v_h;
     volatile ULONG v_shown, v_dropped;
     struct DvdPlay *v_dvd;          /* a DVD's film (dvdplay.c), read from there, not a file */
+    /* a list's next track, gapless (next_track): opened as this one's last
+     * bytes are read, into the same FIFO, the output going on */
+    volatile BOOL pending;          /* the next one decoded, this one still heard */
+    volatile ULONG bound;           /* f_in where the next one's frames begin */
+    volatile ULONG track_seq;       /* bumped as the next one begins to be heard */
+    ULONG f_base;                   /* f_in where this track's frames began (its bitrate) */
+    LONG out_freq, out_ch;          /* what the output was started for */
+    struct {                        /* the track heard's, while pending */
+        ULONG len_ms, clen, avg_kbps;
+        LONG bitrate, freq, channels, dec_freq, dec_channels;
+        BOOL flac;
+    } prev;
 } st;
+
+/* The next track asked of the UI (st_wants_next, st_give_next) */
+enum { NX_NONE, NX_ASKED, NX_ANSWERED };
+static struct {
+    volatile UBYTE want;
+    char url[2048];                 /* the answer: "" none */
+} nx;
 
 static struct {                     /* st_start_video's */
     struct DvdPlay *dvd;
@@ -617,6 +636,35 @@ static void lv_reset(void)
 
 /* ---------------------------------------------------------- Paula */
 /* A half of Paula's buffer from the FIFO (the process, when woken). */
+/* The output has reached the next track's first frame (gapless): it is
+ * the one heard now, its time from there. */
+static ULONG hn_hand, hn_under;     /* (logged after, by serve: the next's frames in hand, the
+                                     * dropouts of the track before) */
+static BOOL hn_log;
+
+static void hn_flush(void)
+{
+    if (hn_log) {
+        char m[120];
+        hn_log = FALSE;
+        sprintf(m, "gapless: the next heard, %lu ms of it in hand; %lu dropout%s in the one before",
+                (unsigned long)(hn_hand * 1000 / (ULONG)(st.dec_freq ? st.dec_freq : 1)),
+                (unsigned long)hn_under, hn_under == 1 ? "" : "s");
+        amb_log("track", m);
+    }
+}
+
+static void heard_next(void)
+{
+    st.pending = FALSE;
+    st.played = st.f_out - st.bound;
+    hn_hand = st.f_in - st.f_out;
+    hn_under = st.underruns;
+    hn_log = TRUE;
+    st.underruns = 0;
+    st.track_seq++;
+}
+
 static void fill_half(int half)
 {
     BYTE *l = st.chip + half * HALF, *r = st.chip + (2 + half) * HALF;
@@ -667,6 +715,8 @@ static void fill_half(int half)
         st.underruns++;
     st.f_out += n;
     st.played += n;
+    if (st.pending && (LONG)(st.f_out - st.bound) >= 0)
+        heard_next();
     if (pl > st.peak_l)
         st.peak_l = pl;
     if (pr > st.peak_r)
@@ -829,6 +879,8 @@ static void ahi_fill(int k)
         st.underruns++;
     st.f_out += n;
     st.played += n;
+    if (st.pending && (LONG)(st.f_out - st.bound) >= 0)
+        heard_next();
     if ((pl >> 8) > st.peak_l)
         st.peak_l = (UBYTE)(pl >> 8);
     if ((pr >> 8) > st.peak_r)
@@ -1047,6 +1099,13 @@ static void ahi_stop_(void)
 /* The output: Paula's or AHI's, started once the prebuffer is in. */
 static void out_start(void)
 {
+    st.out_freq = st.dec_freq;
+    st.out_ch = st.dec_channels;
+    if (st.finite) {
+        char m[80];
+        sprintf(m, "sound started: %ld Hz %s", (long)st.dec_freq, st.dec_channels == 2 ? "stereo" : "mono");
+        amb_log("track", m);                /* (the gap between tracks: from the last "sound ended") */
+    }
     if (st.ahi) {
         if (!ahi_start()) {
             ahi_stop();
@@ -1063,6 +1122,8 @@ static void out_start(void)
 
 static void out_stop(void)
 {
+    if (st.started && st.finite)
+        amb_log("track", st.quit ? "sound stopped" : "sound ended");
     if (st.ahi)
         ahi_stop();
     else if (st.started)
@@ -1076,6 +1137,42 @@ static void out_take(void)
         ahi_serve();
     else
         fill_half(st.want);
+}
+
+/* What is in the FIFO played out (unless stopping). */
+static void out_drain(void)
+{
+    while (!st.quit && st.started && st.f_in != st.f_out) {
+        ULONG got = st_wait((1UL << st.sig) | SIGBREAKF_CTRL_C);
+        if (got & SIGBREAKF_CTRL_C)
+            break;
+        out_take();
+        hn_flush();
+    }
+}
+
+/* A track decoded into an output already going (gapless: the track before's
+ * end still in the FIFO): at the same rate and channels it goes on; else
+ * the track before plays out at its own, and the output starts again at
+ * this one's (after its prebuffer). */
+static void out_match(void)
+{
+    LONG f = st.dec_freq, c = st.dec_channels;
+    if (!st.started)
+        return;
+    if (f == st.out_freq && c == st.out_ch) {
+        st.state = ST_PLAYING;
+        return;
+    }
+    st.dec_freq = st.out_freq;              /* (the output reads these for the FIFO's frames) */
+    st.dec_channels = st.out_ch;
+    st.quiet = TRUE;
+    out_drain();
+    out_stop();
+    st.dec_freq = f;
+    st.dec_channels = c;
+    st.quiet = FALSE;
+    st.state = ST_BUFFERING;
 }
 
 /* ---------------------------------------------------------- the network */
@@ -1102,6 +1199,7 @@ static void serve(void)
     }
     if (st.started && (SetSignal(0, 1UL << st.sig) & (1UL << st.sig)))
         out_take();
+    hn_flush();
 }
 
 /* Until s can be read or written (1), timed out (0), stopping (-1); Paula
@@ -2094,6 +2192,7 @@ static void decode_loop(MPEGA_STREAM *ms)
     ULONG prebuf = (ULONG)st.dec_freq * prebuf_ms[buf_level] / 1000;
     if (prebuf > FIFO_N / 2)
         prebuf = FIFO_N / 2;
+    out_match();                            /* (gapless: the output may be going) */
     while (!st.quit) {
         LONG n;
         serve();
@@ -2123,13 +2222,8 @@ static void decode_loop(MPEGA_STREAM *ms)
             out_start();
         }
     }
-    /* what is left in the FIFO played out, unless stopping */
-    while (!st.quit && st.started && st.f_in != st.f_out) {
-        ULONG got = st_wait((1UL << st.sig) | SIGBREAKF_CTRL_C);
-        if (got & SIGBREAKF_CTRL_C)
-            break;
-        out_take();
-    }
+    /* what is left in the FIFO plays out after (playback_main): the next
+     * track's frames may follow it */
 }
 
 /* ---------------------------------------------------------- FLAC
@@ -2250,6 +2344,7 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
     if (prebuf > FIFO_N / 2)
         prebuf = FIFO_N / 2;
     st.quiet = FALSE;
+    out_match();                            /* (gapless: the output may be going) */
     while (!st.quit) {
         LONG n, i;
         ULONG o;
@@ -2296,12 +2391,8 @@ static void pcm_loop(FrameFn rd, APTR dec, UWORD ch, UWORD div, BOOL mono)
             out_start();
         }
     }
-    while (!st.quit && st.started && st.f_in != st.f_out) {
-        ULONG got = st_wait((1UL << st.sig) | SIGBREAKF_CTRL_C);
-        if (got & SIGBREAKF_CTRL_C)
-            break;
-        out_take();
-    }
+    /* what is left plays out after (playback_main), the next track's
+     * frames perhaps following it */
 }
 
 /* A FLAC track, start to end (from st.skip_ms in, for a seek). */
@@ -2587,7 +2678,10 @@ static void aac_play(void)
     }
     st.state = ST_BUFFERING;
     pcm_loop(aac_frames, p, (UWORD)st.dec_channels, 1, mono);
-    aac_close(p);
+    if (!st.quit && st.finite && !st.err[0] && st.state != ST_FAILED)
+        aac_keep(p);                        /* (loaded still, for a next AAC track: gapless) */
+    else
+        aac_close(p);
     {
         char m[200];
         sprintf(m, "%.60s: AAC played for %lu s, %lu dropout%s, to %s%s", log_name(),
@@ -6094,19 +6188,16 @@ done:
     MHIBase = NULL;
 }
 
-static void playback_main(void)
+/* One track (or a station, or a video), from where st says: decoded into
+ * the FIFO, the output started (or going on, gapless). What is left in the
+ * FIFO plays out after. */
+static void play_track(void)
 {
     MPEGA_STREAM *ms = NULL;
     static struct Hook hook;
     MPEGA_CTRL ctrl;
-    BYTE s = AllocSignal(-1);
-    st.sig = s;
-    st.sock = -1;
-    if (s < 0) {
-        fail(_("No signal free"));
-        goto out;
-    }
-    if (!st.local && !(st_SocketBase = OpenLibrary((CONST_STRPTR)"bsdsocket.library", 4))) {
+    if (!st.local && !st_SocketBase &&
+        !(st_SocketBase = OpenLibrary((CONST_STRPTR)"bsdsocket.library", 4))) {
         fail("No TCP/IP stack is running (bsdsocket.library)");
         goto out;
     }
@@ -6126,15 +6217,20 @@ static void playback_main(void)
             aac68k_play();                  /* ...or by the 680x0, where it keeps up */
         goto out;
     }
+    if (!(st.local && st.finite && aac_ok))
+        aac_release();                      /* not AAC on the ARM: its app let go (the card's
+                                             * MP3 may want the ARM) */
     if (st.finite && !skip_id3()) {
         fail(st.err[0] ? st.err : _("The track ended before its music began"));
         goto out;
     }
     if (st.finite && is_flac()) {
+        aac_release();
         flac_play();                        /* a FLAC file, as stored */
         goto out;
     }
     if (st.local && is_pcm()) {
+        aac_release();
         pcm_play();                         /* WAV, AIFF, 8SVX: as stored */
         goto out;
     }
@@ -6147,9 +6243,14 @@ static void playback_main(void)
             fail("AAC needs a ZZ9000's ARM, or an Amiga fast enough to decode it itself");
         goto out;
     }
+    aac_release();
     if (mhi_driver[0]) {
         /* MP3 by the MHI driver: from the first frame (or the time asked) */
         LONG f;
+        if (st.started) {
+            out_drain();                    /* (gapless: the track before's end, then MHI's) */
+            out_stop();
+        }
         st.mhi = TRUE;
         if (st.skipping && !skip_to()) {
             fail(st.err[0] ? st.err : _("The track ended before that time"));
@@ -6267,9 +6368,117 @@ static void playback_main(void)
         amb_log(st.finite ? "track" : "radio", m);
     }
 out:
-    out_stop();
     if (ms)
         MPEGA_close(ms);
+    mpega_close();
+    sock_close();
+    if (st.fh) {
+        Close(st.fh);
+        st.fh = 0;
+    }
+}
+
+/* Gapless: a list's track read to its end, its last seconds still in the
+ * FIFO. The UI is asked for the next (st_wants_next: it answers on its
+ * next tick, with the next track's address or none); this process then
+ * opens that and decodes it into the same FIFO, the output going on. The
+ * track heard stays the UI's (st_info, st_length_ms...) until the output
+ * reaches the next one's first frame (heard_next). Not after a failure, a
+ * stop, a station, a video or MHI's MP3. TRUE: st is the next track's. */
+static BOOL next_track(void)
+{
+    ULONG t0 = time_ms();
+    BOOL asked;
+    if (st.quit || !st.finite || st.state == ST_FAILED || st.err[0] || st.video || st.mhi ||
+        !st.started)
+        return FALSE;
+    Forbid();
+    nx.url[0] = 0;
+    nx.want = NX_ASKED;
+    Permit();
+    while (nx.want == NX_ASKED) {
+        ULONG got;
+        if (st.quit || time_ms() - t0 > 3000) {
+            Forbid();                       /* not answered: none (unless just now) */
+            asked = nx.want == NX_ASKED;
+            if (asked)
+                nx.want = NX_NONE;
+            Permit();
+            if (asked)
+                return FALSE;
+            break;
+        }
+        got = st_wait((1UL << st.sig) | SIGBREAKF_CTRL_C);    /* (the output's, a tenth of a second) */
+        if (got & (1UL << st.sig))
+            out_take();
+    }
+    nx.want = NX_NONE;
+    if (st.quit || !nx.url[0])
+        return FALSE;
+    /* the track heard's, for the UI, till the next is heard */
+    st.prev.len_ms = st.len_ms;
+    st.prev.clen = st.clen;
+    st.prev.avg_kbps = st_avg_kbps();
+    st.prev.bitrate = st.bitrate;
+    st.prev.freq = st.freq;
+    st.prev.channels = st.channels;
+    st.prev.dec_freq = st.dec_freq;
+    st.prev.dec_channels = st.dec_channels;
+    st.prev.flac = st.flac;
+    st.bound = st.f_in;
+    st.pending = TRUE;
+    /* the next one's, from its start */
+    sock_close();
+    if (st.fh) {
+        Close(st.fh);
+        st.fh = 0;
+    }
+    amb_strlcpy(st.url, nx.url, sizeof(st.url));
+    st.local = amb_strnicmp(st.url, "http://", 7) && amb_strnicmp(st.url, "https://", 8);
+    st.range_from = 0;
+    st.skip_ms = 0;
+    st.skipping = FALSE;
+    st.eof = FALSE;
+    st.err[0] = 0;
+    st.len_ms = st.clen = 0;
+    st.bitrate = st.freq = st.channels = 0;
+    st.flac = FALSE;
+    st.mp3_bytes = 0;
+    st.f_base = st.f_in;
+    st.nb_pos = st.nb_len = 0;
+    st.metaint = st.meta_left = 0;
+    st.quiet = FALSE;
+    {
+        char m[200], u[160], *q;
+        amb_strlcpy(u, st.url, sizeof(u));
+        if ((q = strchr(u, '?')))
+            *q = 0;                         /* (a server's key stays out of the log) */
+        sprintf(m, "gapless: next %.150s, %lu ms of the last in hand", u,
+                (unsigned long)((st.f_in - st.f_out) * 1000 / (ULONG)(st.dec_freq ? st.dec_freq : 1)));
+        amb_log("track", m);
+    }
+    return TRUE;
+}
+
+static void playback_main(void)
+{
+    BYTE s = AllocSignal(-1);
+    st.sig = s;
+    st.sock = -1;
+    if (s < 0) {
+        fail(_("No signal free"));
+        goto out;
+    }
+    do
+        play_track();
+    while (next_track());                   /* a list's next, gapless */
+    if (!st.video && !st.mhi)
+        out_drain();                        /* what is left plays out, unless stopping */
+out:
+    aac_release();                          /* (the ARM's app, kept for a next AAC track) */
+    out_stop();
+    if (st.pending && !st.quit)
+        heard_next();                       /* (the next failed at once: it is the one now) */
     sock_close();
     tls_close(&st_tls);                     /* before the socket library it uses */
     if (st.fh) {
@@ -6316,6 +6525,9 @@ BOOL st_start(const char *url, UWORD master, UWORD cpu, BOOL finite, ULONG range
     tq_head = tq_tail = 0;                  /* (the playback process is stopped here) */
     st.bitrate = st.freq = st.channels = st.dec_freq = st.dec_channels = 0;
     st.f_in = st.f_out = st.underruns = st.played = 0;
+    st.pending = FALSE;                     /* (gapless: none yet) */
+    st.bound = st.f_base = 0;
+    nx.want = NX_NONE;
     st.flac = FALSE;
     st.mp3_bytes = 0;
     st.peak_l = st.peak_r = 0;
@@ -6491,6 +6703,8 @@ void st_stop(void)
         while (st.proc)
             Delay(1);                       /* it stops within a fifth of a second */
     }
+    st.pending = FALSE;
+    nx.want = NX_NONE;
     if (st.started && !st.ahi)
         paula_stop();                       /* AHI's: the process's own, stopped there */
     if (st.chip) {
@@ -6704,13 +6918,48 @@ void st_volume(int v)
 
 /* A track's length as its stream says (FLAC's frames, a file's size at
  * its bitrate), 0 not known; its size in bytes. */
-ULONG st_length_ms(void) { return st.len_ms; }
-ULONG st_size(void) { return st.clen; }
+ULONG st_length_ms(void) { return st.pending ? st.prev.len_ms : st.len_ms; }
+ULONG st_size(void) { return st.pending ? st.prev.clen : st.clen; }
 
 /* Channels decoded (1 mono, 2 stereo), 0 not known yet. */
-int st_channels(void) { return st.dec_channels; }
+int st_channels(void) { return st.pending ? st.prev.dec_channels : st.dec_channels; }
 
-int st_state(void) { return st.proc || st.state == ST_FAILED ? st.state : ST_ENDED; }
+/* (gapless: playing while the track before is heard, whatever the next is doing) */
+int st_state(void)
+{
+    if (st.pending && st.proc)
+        return ST_PLAYING;
+    return st.proc || st.state == ST_FAILED ? st.state : ST_ENDED;
+}
+
+/* Gapless (next_track): the playback process asks for the list's next
+ * track as the one playing has been read to its end; the UI answers with
+ * its address (a file's path, a server's URL), or NULL for none (the end
+ * of the list, a module, a video next...). FALSE: no longer asked. */
+BOOL st_wants_next(void)
+{
+    return nx.want == NX_ASKED;
+}
+
+BOOL st_give_next(const char *url)
+{
+    BOOL ok;
+    Forbid();
+    ok = nx.want == NX_ASKED;
+    if (ok) {
+        amb_strlcpy(nx.url, url ? url : "", sizeof(nx.url));
+        nx.want = NX_ANSWERED;
+    }
+    Permit();
+    return ok;
+}
+
+/* Bumped each time the next track given begins to be heard (it is the
+ * one playing from then: its length, its time from 0). */
+ULONG st_track_seq(void)
+{
+    return st.track_seq;
+}
 const char *st_error(void) { return st.err; }
 const char *st_title(void) { return st.title; }
 ULONG st_title_seq(void) { return st.title_seq; }
@@ -6719,30 +6968,34 @@ ULONG st_title_seq(void) { return st.title_seq; }
  * its header, says little): bits a ms of what is decoded; 0 before 3 s. */
 ULONG st_avg_kbps(void)
 {
-    ULONG rate = st.dec_freq ? (ULONG)st.dec_freq : 1, f = st.f_in, b = st.mp3_bytes;
+    ULONG rate = st.dec_freq ? (ULONG)st.dec_freq : 1, f = st.f_in - st.f_base, b = st.mp3_bytes;
+    if (st.pending)
+        return st.prev.avg_kbps;            /* (gapless: the track heard's) */
     ULONG ms = (f / rate) * 1000 + (f % rate) * 1000 / rate;
     return ms >= 3000 ? (b / ms) * 8 + ((b % ms) * 8) / ms : 0;
 }
 
 void st_info(struct StInfo *i)
 {
-    ULONG rate = st.dec_freq ? (ULONG)st.dec_freq : 1;
-    ULONG have = st.f_in - st.f_out;
+    BOOL pend = st.pending;                 /* (gapless: the track heard's, not the next's) */
+    LONG df = pend ? st.prev.dec_freq : st.dec_freq;
+    ULONG rate = df ? (ULONG)df : 1;
+    ULONG have = st.f_in - st.f_out, played = st.played;
     i->state = st_state();
     i->name = st.name;
     i->genre = st.genre;
-    i->bitrate = st.bitrate;
-    i->freq = st.freq;
-    i->channels = st.channels;
-    i->dec_freq = st.dec_freq;
-    i->dec_channels = st.dec_channels;
+    i->bitrate = pend ? st.prev.bitrate : st.bitrate;
+    i->freq = pend ? st.prev.freq : st.freq;
+    i->channels = pend ? st.prev.channels : st.channels;
+    i->dec_freq = df;
+    i->dec_channels = pend ? st.prev.dec_channels : st.dec_channels;
     i->buffer_ms = (ULONG)(have * 10 / rate) * 100;
-    i->played_ms = st.video ? st.v_ms : (st.played / rate) * 1000 + (st.played % rate) * 1000 / rate;
+    i->played_ms = st.video ? st.v_ms : (played / rate) * 1000 + (played % rate) * 1000 / rate;
     i->underruns = st.underruns;
     i->avg_kbps = st_avg_kbps();
     i->ahi = st.ahi;
     i->mhi = st.mhi;
-    i->flac = st.flac;
+    i->flac = pend ? st.prev.flac : st.flac;
     if (st.mhi && st.started) {
         /* MHI: played by the clock, held: what is queued beyond that */
         ULONG queued = mh_queued_ms(), played = mh_ms();

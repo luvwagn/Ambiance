@@ -1950,6 +1950,27 @@ BOOL mp_load_track(const char *url, const char *title, const char *by, const cha
     return TRUE;
 }
 
+/* Gapless: the stream went on into the next track of a list (it is heard
+ * now: st_track_seq): what plays is that, from its start, without the
+ * stream stopped. */
+void mp_track_moved(const char *url, const char *title, const char *by, const char *tag,
+                    ULONG total_ms)
+{
+    LONG n;
+    if (mp.engine != ENG_RADIO || !mp.rtrack)
+        return;
+    amb_strlcpy(mp.path, url, sizeof(mp.path));
+    amb_strlcpy(mp.rname, title, sizeof(mp.rname));
+    amb_strlcpy(mp.rtag, tag, sizeof(mp.rtag));
+    n = strlen(mp.rtag);
+    if (n >= 6 && !strcmp(mp.rtag + n - 6, " HTTPS"))
+        mp.rtag[n - 6] = 0;
+    amb_strlcpy(mp.rby, by, sizeof(mp.rby));
+    mp.rtotal_ms = total_ms;
+    mp.rbase_ms = mp.rrange = 0;
+    mp.serial++;                            /* another track: its own warnings (FLAC too slow...) */
+}
+
 BOOL mp_is_stream(void) { return mp.engine == ENG_RADIO; }
 BOOL mp_is_track(void) { return mp.engine == ENG_RADIO && mp.rtrack; }
 const char *mp_track_by(void) { return mp.rby; }
