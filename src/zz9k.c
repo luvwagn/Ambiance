@@ -381,7 +381,11 @@ struct Thumb *zz_view_jpeg(const char *path, UWORD gw, UWORD gh, BOOL tall, LONG
     strcpy(p.fmt, "JPEG");
     strcpy(p.cls, "zz9k");
     view_fit(gw, gh, tall, &p, &dw, &dh, NULL, 0);
-    if (dw >= w || dh >= h) {               /* (made larger: jdec's, quick at its size) */
+    /* made larger: jdec's (at its own size, the screen's scaler enlarging
+     * it). At its own size the card too: jdec at 1/1 on a real 68060 took
+     * 1.6-2.6 s for 410 x 578 and 499 x 464 (Brian's A3000), the card some
+     * 300 ms and the read back 200-300 */
+    if (dw > w || dh > h) {
         Close(fh);
         return NULL;
     }
