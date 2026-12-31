@@ -726,6 +726,7 @@ struct MpStatus {
     WORD order, row, songlen, pattern, speed, bpm;
     ULONG elapsed_ms, total_ms;
     UBYTE level[4];             /* the channel meters, 0-64 */
+    UWORD level_fine[4];        /* ...the same in 1/256ths (0-16384): drawn to a pixel's part */
     UBYTE sample[4];            /* the sample each channel last started (1-31) */
     WORD sub, subs;             /* subsong (1..) of how many */
     BOOL running, paused;
@@ -1130,7 +1131,11 @@ extern UBYTE lv_mark_kind;             /* the text page's mark: 1 Plex's, 2 Jell
 extern const UWORD icons16[][16];   /* menu icons, hand-drawn */
 extern const UWORD marks16[][11];   /* list row markers (MARK_ARROW..) */
 #define MARK_SIZE 11                /* marker icons are 11 x 11 design pixels */
-extern ULONG ui_palette32[];        /* the colours in use (a scheme's: ui_scheme_apply) */
+extern ULONG ui_palette32[];
+ULONG gfx_ui_rgb(UBYTE pen);                          /* a UI colour's 0xRRGGBB */
+ULONG gfx_mix_rgb(ULONG a, ULONG b, LONG num, LONG den);  /* num/den of the way from a to b */
+BOOL gfx_rgb_ok(const struct Gfx *g);                 /* gfx_fill_rgb can draw here */
+BOOL gfx_fill_rgb(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, ULONG rgb);  /* a card's screen: any colour */        /* the colours in use (a scheme's: ui_scheme_apply) */
 enum { UI_MIDNIGHT, UI_GRAPHITE, UI_WB13, UI_EMERALD, UI_AMETHYST, UI_SCHEMES };
 extern const char *const ui_scheme_names[UI_SCHEMES];   /* (N_: translated where shown) */
 extern const char *const ui_scheme_keys[UI_SCHEMES];    /* Ambiance/Colours' values */

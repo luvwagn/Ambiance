@@ -2813,7 +2813,7 @@ static void np_draw_cycle(void)
 }
 
 /* Brought up to date (the timer tick): drawn into the hidden buffer and
- * copied up, no flip. */
+ * shown with the next flip (gfx_quiet_end). */
 static void cl_np_update(void)
 {
     BOOL was;

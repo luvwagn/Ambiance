@@ -2491,6 +2491,42 @@ void gfx_close(struct Gfx *g)
     }
 }
 
+/* A UI colour's 0xRRGGBB (ui_palette32), and one between two of them,
+ * num/den of the way from a to b */
+ULONG gfx_ui_rgb(UBYTE pen)
+{
+    return ((ui_palette32[1 + pen * 3] >> 24) << 16) | ((ui_palette32[2 + pen * 3] >> 24) << 8) |
+           (ui_palette32[3 + pen * 3] >> 24);
+}
+ULONG gfx_mix_rgb(ULONG a, ULONG b, LONG num, LONG den)
+{
+    ULONG r = 0;
+    int sh;
+    for (sh = 0; sh <= 16; sh += 8) {
+        LONG ca = (LONG)((a >> sh) & 255), cb = (LONG)((b >> sh) & 255);
+        r |= (ULONG)(ca + (cb - ca) * num / den) << sh;
+    }
+    return r;
+}
+
+/* A block in any colour (0xRRGGBB), on a card's true-colour screen (no
+ * pen asked for: FillPixelArray); FALSE where there is none (a pen's
+ * screen), nothing drawn */
+BOOL gfx_rgb_ok(const struct Gfx *g)
+{
+    return !gfx_off && g->truecolor && CyberGfxBase && g->rp;
+}
+
+BOOL gfx_fill_rgb(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, ULONG rgb)
+{
+    if (!gfx_rgb_ok(g))
+        return FALSE;
+    dirty = TRUE;
+    if (x1 >= x0 && y1 >= y0)
+        FillPixelArray(g->rp, (UWORD)x0, (UWORD)y0, (UWORD)(x1 - x0 + 1), (UWORD)(y1 - y0 + 1), rgb);
+    return TRUE;
+}
+
 void gfx_fill(struct Gfx *g, WORD x0, WORD y0, WORD x1, WORD y1, UBYTE pen)
 {
     OFF_VOID;
@@ -3769,10 +3805,13 @@ BOOL gfx_present(struct Gfx *g)
     return TRUE;
 }
 
-/* A small update that needs no flip (the header's clock, the debug
- * readout): drawn into the hidden buffer as usual between these two, then
- * copied straight into the shown one. A flip shows the mouse pointer again
- * on some RTG systems (a software pointer), a blink a second otherwise. */
+/* A small update (the header's clock, the debug readout, Now playing's
+ * meters): drawn into the hidden buffer as usual between these two, then
+ * shown with the next flip like anything else. It was copied straight
+ * into the shown buffer, no flip, a flip once having shown a hidden mouse
+ * pointer again on some RTG system; but a copy at no particular moment
+ * tore Now playing's meters, 25 times a second (Brian's A3000, ZZ9000,
+ * PrismRTG 1.5b13, where a flip leaves the hidden pointer hidden). */
 BOOL gfx_quiet_begin(void)
 {
     return dirty;
@@ -3795,13 +3834,7 @@ void gfx_quiet_end(struct Gfx *g, BOOL was, WORD x0, WORD y0, WORD x1, WORD y1)
     }
     if (!dbuf_on)
         return;
-    if (x1 >= x0 && y1 >= y0) {
-        WaitBlit();
-        BltBitMap(dsb[dback]->sb_BitMap, x0, y0, dsb[dback ^ 1]->sb_BitMap, x0, y0, x1 - x0 + 1,
-                  y1 - y0 + 1, 0xC0, 0xFF, NULL);
-        WaitBlit();
-    }
-    dirty = was;
+    dirty = was || (x1 >= x0 && y1 >= y0);   /* (flipped by gfx_present, at the vertical blank) */
 }
 
 /* Back to drawing straight onto the screen (the viewer, closing). */

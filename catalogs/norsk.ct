@@ -442,6 +442,15 @@ Ikonifiser
 MSG_47B3D356
 Avslutt
 ; Quit
+MSG_616A6784
+Automatisk
+; Automatic
+MSG_2D4BBD04
+Alltid
+; Always
+MSG_32FF2B29
+Aldri
+; Never
 MSG_0DC6B4AA
 Av
 ; Off
@@ -673,6 +682,9 @@ Hoppende rulling (per bokstav)
 MSG_1CD58066
 Lysbildeovergang
 ; Slideshow transition
+MSG_157EC775
+Menytekster
+; Menu labels
 MSG_584F0908
 Videoer på egen skjerm
 ; Videos on a screen of their own
@@ -709,9 +721,6 @@ Ikke logget inn
 MSG_33774386
 Automatisk: %.40s
 ; Automatic: %.40s
-MSG_616A6784
-Automatisk
-; Automatic
 MSG_3FCAC913
 Automatisk (stakkens valg)
 ; Automatic (the stack's choice)

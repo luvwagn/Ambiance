@@ -1658,21 +1658,48 @@ BOOL mp_ended(void)
 }
 const char *mp_path(void) { return mp.path; }
 
-static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol)
+/* The meters, by the time gone (not by how often they are asked: a page,
+ * the header and the visuals each ask, a tick, and the meters fell two or
+ * three steps one tick and one the next):
+ * - a module's: a note's start lifts its meter at once, falling 13/16
+ *   each 40 ms between: lively, a note at a time;
+ * - a sound's (a stream, a file, a mixed module): its level as heard
+ *   (stream.c: each 256 samples' average loudness) through a low-pass of
+ *   its own, as a VU meter: up in some METER_RISE_MS, down in
+ *   METER_FALL_MS. By the time itself, not in whole steps. */
+#define METER_RISE_MS 40
+#define METER_FALL_MS 250
+static ULONG meter_t;                   /* time_ms the meters last moved */
+static void meters(struct MpStatus *s, const UBYTE *hit, const UBYTE *vol, BOOL sound)
 {
     int i;
+    ULONG now = time_ms(), dt = meter_t ? now - meter_t : 40;
+    if (dt > 400)
+        dt = 400;
+    meter_t = now;
     for (i = 0; i < 4; i++) {
-        /* each note's start lifts its meter; it falls away between */
         ULONG h = hit[i] ? vol[i] : 0;
-        if (h && mp.running && !mp.paused) {
-            if (h > 64)
-                h = 64;
-            h = h * mp_volume() / 64;
-            if (h * 256 > mp.level[i])
-                mp.level[i] = h * 256;
+        if (!mp.running || mp.paused)
+            h = 0;
+        if (h > 64)
+            h = 64;
+        h = h * mp_volume() / 64 * 256;
+        if (sound) {
+            /* dt / (tau + dt) of the way */
+            ULONG tau = h > mp.level[i] ? METER_RISE_MS : METER_FALL_MS;
+            if (h > mp.level[i])
+                mp.level[i] += (h - mp.level[i]) * dt / (tau + dt);
+            else
+                mp.level[i] -= (mp.level[i] - h) * dt / (tau + dt);
+        } else {
+            /* 13/16 each 40 ms: 3/16 of it gone, in proportion */
+            ULONG d = mp.level[i] * 3 * dt / (16 * 40);
+            mp.level[i] = d < mp.level[i] ? mp.level[i] - d : 0;
+            if (h > mp.level[i])
+                mp.level[i] = h;
         }
         s->level[i] = (UBYTE)(mp.level[i] >> 8);
-        mp.level[i] = mp.level[i] * 13 / 16;
+        s->level_fine[i] = (UWORD)(mp.level[i] > 16384 ? 16384 : mp.level[i]);
     }
 }
 
@@ -1734,7 +1761,7 @@ void mp_status(struct MpStatus *s)
                 vol[i] = (UBYTE)(mp.pm->nch > 4 ? (pk > 64 ? 64 : pk) : pk / 2);
             }
         }
-        meters(s, hit, vol);
+        meters(s, hit, vol, FALSE);
         return;
     }
     if (mp.engine == ENG_RADIO) {
@@ -1749,7 +1776,7 @@ void mp_status(struct MpStatus *s)
         hit[1] = hit[2] = in.peak_r != 0;
         vol[0] = vol[3] = (UBYTE)(in.peak_l / 2);
         vol[1] = vol[2] = (UBYTE)(in.peak_r / 2);
-        meters(s, hit, vol);
+        meters(s, hit, vol, TRUE);
         return;
     }
     if (mp.engine == ENG_MIX) {
@@ -1760,7 +1787,7 @@ void mp_status(struct MpStatus *s)
         hit[1] = hit[2] = r != 0;
         vol[0] = vol[3] = (UBYTE)(l / 2);
         vol[1] = vol[2] = (UBYTE)(r / 2);
-        meters(s, hit, vol);
+        meters(s, hit, vol, TRUE);
         return;
     }
     if (!pt)
@@ -1786,7 +1813,7 @@ void mp_status(struct MpStatus *s)
             pt->hit[i + 4] = 0;
         s->sample[i] = pt->ch[i].n_sample;
     }
-    meters(s, hit, vol);
+    meters(s, hit, vol, FALSE);
 }
 
 /* A tracker's stand-in for no name ("<unnamed>": OctaMED's own; "untitled"):

@@ -1131,11 +1131,16 @@ static void spin_forget(void)
 #define TR_FADE_MS 800
 #define TR_SLOW_MS 300          /* a fade's step longer than this: tiles instead */
 
-static void tr_show(struct Gfx *g, WORD x, WORD y, WORD w, WORD h)
+/* A transition's step shown: a window's buffer copied in, a double
+ * buffered screen flipped (at the vertical blank: TRUE, the step paced) */
+static BOOL tr_show(struct Gfx *g, WORD x, WORD y, WORD w, WORD h)
 {
     gfx_dirty();
-    if (g->wb)
+    if (g->wb) {
         gfx_window_show_rect(g, x, y, x + w - 1, y + h - 1);   /* (a window: its buffer, copied in) */
+        return FALSE;
+    }
+    return gfx_dbuf_active() && gfx_present(g);
 }
 
 static void tr_tiles(struct Gfx *g, struct BitMap *nb, WORD ux, WORD uy, WORD uw, WORD uh,
@@ -1183,8 +1188,8 @@ static void tr_tiles(struct Gfx *g, struct BitMap *nb, WORD ux, WORD uy, WORD uw
                 h = uh - ty * t;
             BltBitMapRastPort(nb, tx * t, ty * t, g->rp, ux + tx * t, uy + ty * t, w, h, 0xC0);
         }
-        tr_show(g, ux, uy, uw, uh);
-        WaitTOF();
+        if (!tr_show(g, ux, uy, uw, uh))
+            WaitTOF();
     }
     FreeVec(order);
 }

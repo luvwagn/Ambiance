@@ -38,6 +38,7 @@ static struct {
     int n;                      /* meters drawn (4, 2, 1) */
     UBYTE last[4];              /* the levels last drawn (0-64), for the marker */
     ULONG last_t;
+    LONG lit16[4];              /* (shaded) the bar's end, 1/16 pixels */
 } mt;
 static int drawn = -1;          /* the one drawn last */
 
@@ -170,10 +171,34 @@ static BOOL load_check(const struct VisCtx *c, BOOL full)
 
 /* ------------------------------------------------------------ the level meters */
 
+/* The meters on a graphics card's true-colour screen: drawn to a
+ * sixteenth of a pixel, the end pixel a colour between the bar's and the
+ * track's (colours made, not pens), so a bar moving slowly glides rather
+ * than steps a pixel at a time. A bar drawn whole when it changes: three
+ * fills. */
+static void meter_shaded(struct Gfx *g, WORD bx, WORD by, WORD bw, WORD bh, UBYTE fgpen, LONG lit16)
+{
+    ULONG fg = gfx_ui_rgb(fgpen), tk = gfx_ui_rgb(PEN_RULE);
+    WORD lit = (WORD)(lit16 >> 4), x;
+    LONG frac = lit16 & 15;
+    if (lit > bw)
+        lit = bw;
+    if (lit > 0)
+        gfx_fill_rgb(g, bx, by, bx + lit - 1, by + bh - 1, fg);
+    x = bx + lit;
+    if (frac && lit < bw) {             /* the end pixel: as much of the bar as is lit */
+        gfx_fill_rgb(g, x, by, x, by + bh - 1, gfx_mix_rgb(tk, fg, frac, 16));
+        x++;
+    }
+    if (x < bx + bw)
+        gfx_fill(g, x, by, bx + bw - 1, by + bh - 1, PEN_RULE);
+}
+
 static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL full)
 {
     struct Gfx *g = c->g;
     int i, n = mp_meter_count();
+    BOOL shaded = gfx_rgb_ok(g);            /* (a card's true-colour screen: colours made) */
     memcpy(mt.last, st->level, 4);
     mt.last_t = time_ms();
     WORD bx = c->x + c->label_w + VU(c, 4), bw = c->x + c->w - bx, bh = c->row_h - VU(c, 4);
@@ -212,7 +237,13 @@ static void meters_draw(const struct VisCtx *c, const struct MpStatus *st, BOOL 
                          c->label_w, TS_SMALL);
             mt.sample[i] = st->sample[i];
         }
-        if (full) {
+        if (shaded) {
+            LONG l16 = (LONG)bw * 16 * st->level_fine[i] / 16384;
+            if (full || l16 != mt.lit16[i])
+                meter_shaded(g, bx, by, bw, bh, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL, l16);
+            mt.lit16[i] = l16;
+            mt.level[i] = -1;               /* (the plain bar's: drawn whole if it comes back) */
+        } else if (full) {
             if (lit > 0)
                 gfx_fill(g, bx, by, bx + lit - 1, by + bh - 1, i == 0 || i == 3 ? PEN_ACCENT : PEN_HL);
             if (lit < bw)

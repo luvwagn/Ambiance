@@ -23,8 +23,11 @@
  *          panel drawn a row a call and with its middle as one fill, a glow,
  *          WritePixelArray rows, and the canvas shown on the screen. Only
  *          when asked for (ONLY=RTG): it opens a screen for a few seconds.
+ *   TEAR   to be watched: a bar sweeping across a screen, 8 s double
+ *          buffered and 8 s drawn straight; a broken bar is a tear.
+ *          Only when asked for (ONLY=TEAR).
  *
- *   ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG] [MP3=<file>] [VIDEO=<file>...] [QUICK]
+ *   ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG|TEAR] [MP3=<file>] [VIDEO=<file>...] [QUICK]
  *
  * Default files: PROGDIR:Bench/g128.mp3, PROGDIR:Bench/pal.m2v and
  * PROGDIR:Bench/ps.mpg. CTRL-C stops it between tests. The report goes to
@@ -59,7 +62,7 @@
 #include <stdio.h>
 #include "../zzprobe/stackcall.h"
 
-static const char __attribute__((used)) version[] = "$VER: ambbench 1.2 (30.12.2026)";
+static const char __attribute__((used)) version[] = "$VER: ambbench 1.3 (30.12.2026)";
 
 extern struct ExecBase *SysBase;
 struct Device *TimerBase;
@@ -902,6 +905,79 @@ static void rtg_on(struct RastPort *rp, const char *where, LONG sw, LONG sh)
     }
 }
 
+/* Double buffering as Ambiance does it (gfx.c: AllocScreenBuffer, then
+ * ChangeScreenBuffer and the "safe to write" message): whether a flip
+ * waits for the card's vertical blank (flips at the refresh rate) or
+ * happens at once (a tear where the beam was); and how long after the
+ * flip the old buffer is said to be free */
+static void rtg_flips(struct Screen *scr)
+{
+    struct ScreenBuffer *sb[2] = { NULL, NULL };
+    struct MsgPort *safe = CreateMsgPort();
+    ULONG t0, t1, us, safe_us = 0, safe_max = 0, i, n = quick ? 30 : 120, fails = 0;
+    int back = 1;
+    char line[200];
+    sayf("  double buffering (AllocScreenBuffer, ChangeScreenBuffer):");
+    if (!safe)
+        return;
+    sb[0] = AllocScreenBuffer(scr, NULL, SB_SCREEN_BITMAP);
+    sb[1] = sb[0] ? AllocScreenBuffer(scr, NULL, SB_COPY_BITMAP) : NULL;
+    if (!sb[1]) {
+        sayf("    no second buffer");
+        goto out;
+    }
+    for (i = 0; i < 2; i++) {
+        sb[i]->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort = safe;
+        sb[i]->sb_DBufInfo->dbi_DispMessage.mn_ReplyPort = NULL;
+    }
+    t0 = now_us();
+    for (i = 0; i < n && !stop(); i++) {
+        ULONG ts, tf;
+        struct RastPort rp;
+        InitRastPort(&rp);
+        rp.BitMap = sb[back]->sb_BitMap;
+        FillPixelArray(&rp, 0, 0, (UWORD)scr->Width, (UWORD)(scr->Height / 2), (i & 1) ? 0x203040UL : 0x405060UL);
+        tf = now_us();
+        while (!ChangeScreenBuffer(scr, sb[back])) {
+            fails++;
+            WaitTOF();
+        }
+        ts = now_us();
+        while (!GetMsg(safe))
+            WaitPort(safe);
+        us = now_us() - ts;
+        safe_us += us;
+        if (us > safe_max)
+            safe_max = us;
+        (void)tf;
+        back ^= 1;
+    }
+    t1 = now_us();
+    if (i) {
+        ULONG per = (t1 - t0) / i;
+        sprintf(line, "    %ld flips in %ld ms: %ld.%01ld ms a flip (%ld a second)%s", (long)i, (long)((t1 - t0) / 1000),
+                (long)(per / 1000), (long)(per / 100 % 10), (long)(per ? 1000000 / per : 0),
+                per < 5000 ? "  - NOT waiting for the vertical blank: a flip can tear" :
+                "  - paced by the display's refresh");
+        sayf(line);
+        sprintf(line, "    the old buffer free %ld.%01ld ms after a flip on average (longest %ld.%01ld ms); %ld flips refused at first",
+                (long)(safe_us / i / 1000), (long)(safe_us / i / 100 % 10), (long)(safe_max / 1000),
+                (long)(safe_max / 100 % 10), (long)fails);
+        sayf(line);
+    }
+out:
+    if (sb[1]) {
+        while (!ChangeScreenBuffer(scr, sb[0]))
+            WaitTOF();
+        while (!GetMsg(safe))
+            WaitPort(safe);
+        FreeScreenBuffer(scr, sb[1]);
+    }
+    if (sb[0])
+        FreeScreenBuffer(scr, sb[0]);
+    DeleteMsgPort(safe);
+}
+
 static void bench_rtg(void)
 {
     struct Screen *wb, *scr = NULL;
@@ -973,11 +1049,122 @@ static void bench_rtg(void)
         }
     } else if (!brk)
         sayf("  (no canvas bitmap on the card)");
+    if (!stop())
+        rtg_flips(scr);
 out:
     if (canvas)
         FreeBitMap(canvas);
     if (scr)
         CloseScreen(scr);
+    if (CyberGfxBase)
+        CloseLibrary(CyberGfxBase);
+    if (GfxBase)
+        CloseLibrary((struct Library *)GfxBase);
+    if (IntuitionBase)
+        CloseLibrary((struct Library *)IntuitionBase);
+    CyberGfxBase = NULL;
+    GfxBase = NULL;
+    IntuitionBase = NULL;
+}
+
+/* ------------------------------------------------------------ TEAR */
+/* To be watched, not timed: a white bar sweeps across a screen in the
+ * Workbench's mode, 8 pixels a frame. First for 8 s double buffered
+ * (ChangeScreenBuffer, as Ambiance's Double buffering), then for 8 s
+ * drawn straight onto the screen shown. Where a flip is not at the card's
+ * vertical blank, the bar is seen broken: its top part a step ahead of
+ * its bottom. */
+static void tear_frame(struct RastPort *rp, LONG w, LONG h, LONG x, LONG bw)
+{
+    FillPixelArray(rp, 0, 0, (UWORD)w, (UWORD)h, 0x101820UL);
+    if (x + bw > w)
+        bw = w - x;
+    if (bw > 0)
+        FillPixelArray(rp, (UWORD)x, 0, (UWORD)bw, (UWORD)h, 0xFFFFFFUL);
+}
+
+static void bench_tear(void)
+{
+    struct Screen *wb, *scr = NULL;
+    struct ScreenBuffer *sb[2] = { NULL, NULL };
+    struct MsgPort *safe = NULL;
+    ULONG mode, depth, t0;
+    LONG w, h, x = 0, bw = 48, n = 0;
+    int back = 1;
+    char line[160];
+    heading("TEAR: a bar sweeping across, to be watched (8 s double buffered, then 8 s straight)");
+    if (!(IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 39)) ||
+        !(GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 39)) ||
+        !(CyberGfxBase = OpenLibrary((CONST_STRPTR)"cybergraphics.library", 41)) || !(wb = LockPubScreen(NULL)))
+        goto out;
+    mode = GetVPModeID(&wb->ViewPort);
+    w = wb->Width;
+    h = wb->Height;
+    depth = GetBitMapAttr(wb->RastPort.BitMap, BMA_DEPTH);
+    UnlockPubScreen(NULL, wb);
+    if (!IsCyberModeID(mode))
+        goto out;
+    scr = OpenScreenTags(NULL, SA_DisplayID, mode, SA_Width, w, SA_Height, h, SA_Depth, depth, SA_Quiet, TRUE,
+                         SA_ShowTitle, FALSE, SA_Type, CUSTOMSCREEN, SA_Title, (ULONG)"ambbench TEAR", TAG_DONE);
+    if (!scr || !(safe = CreateMsgPort()))
+        goto out;
+    sb[0] = AllocScreenBuffer(scr, NULL, SB_SCREEN_BITMAP);
+    sb[1] = sb[0] ? AllocScreenBuffer(scr, NULL, SB_COPY_BITMAP) : NULL;
+    if (sb[1]) {
+        int i;
+        for (i = 0; i < 2; i++) {
+            sb[i]->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort = safe;
+            sb[i]->sb_DBufInfo->dbi_DispMessage.mn_ReplyPort = NULL;
+        }
+        t0 = now_us();
+        while (now_us() - t0 < 8000000UL && !stop()) {
+            struct RastPort rp;
+            InitRastPort(&rp);
+            rp.BitMap = sb[back]->sb_BitMap;
+            tear_frame(&rp, w, h, x, bw);
+            while (!ChangeScreenBuffer(scr, sb[back]))
+                WaitTOF();
+            while (!GetMsg(safe))
+                WaitPort(safe);
+            back ^= 1;
+            x = (x + 8) % w;
+            n++;
+        }
+        sprintf(line, "  double buffered: %ld frames in 8 s", (long)n);
+        sayf(line);
+    } else
+        sayf("  no second buffer: only drawn straight");
+    if (sb[1]) {
+        /* the screen's own bitmap shown again before freeing (back is the
+         * one not shown: 0 when sb[1] is) */
+        if (back == 0) {
+            while (!ChangeScreenBuffer(scr, sb[0]))
+                WaitTOF();
+            while (!GetMsg(safe))
+                WaitPort(safe);
+        }
+        FreeScreenBuffer(scr, sb[1]);
+        sb[1] = NULL;
+    }
+    if (sb[0]) {
+        FreeScreenBuffer(scr, sb[0]);
+        sb[0] = NULL;
+    }
+    n = 0;
+    t0 = now_us();
+    while (now_us() - t0 < 8000000UL && !stop()) {
+        tear_frame(&scr->RastPort, w, h, x, bw);
+        WaitTOF();
+        x = (x + 8) % w;
+        n++;
+    }
+    sprintf(line, "  drawn straight: %ld frames in 8 s", (long)n);
+    sayf(line);
+out:
+    if (scr)
+        CloseScreen(scr);
+    if (safe)
+        DeleteMsgPort(safe);
     if (CyberGfxBase)
         CloseLibrary(CyberGfxBase);
     if (GfxBase)
@@ -1003,7 +1190,7 @@ static ULONG run(void *unused)
     BPTR fh;
     (void)unused;
     if (!ra) {
-        PutStr((CONST_STRPTR)"ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG] [MP3=<file>] [VIDEO=<file>...] [QUICK]\n");
+        PutStr((CONST_STRPTR)"ambbench [ONLY=MEM|C2P|PENS|MP3|VIDEO|RTG|TEAR] [MP3=<file>] [VIDEO=<file>...] [QUICK]\n");
         return 20;
     }
     only = (const char *)args[0];
@@ -1031,7 +1218,7 @@ static ULONG run(void *unused)
     dt.dat_StrTime = (STRPTR)clock;
     date[0] = clock[0] = 0;
     DateToStr(&dt);
-    sprintf(line, "======== ambbench 1.2, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
+    sprintf(line, "======== ambbench 1.3, %s %s%s ========", date, clock, quick ? " (QUICK)" : "");
     sayf(line);
     machine();
     if (!only || same(only, "MEM"))
@@ -1046,6 +1233,8 @@ static ULONG run(void *unused)
         bench_video(video);
     if (!brk && only && same(only, "RTG"))
         bench_rtg();
+    if (!brk && only && same(only, "TEAR"))
+        bench_tear();
     if (out && (fh = Open((CONST_STRPTR)"PROGDIR:ambbench.txt", MODE_READWRITE))) {
         Seek(fh, 0, OFFSET_END);
         Write(fh, out, outn);
