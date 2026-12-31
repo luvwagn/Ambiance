@@ -6038,6 +6038,8 @@ static void np_redraw_all(void)
 #define RESUME_FILE "ENVARC:Ambiance/Resume"
 #define RESUME_MAX  (512L * 1024)
 
+static BOOL test_ran;                /* a debug test run (TestPlay): resume left as it was */
+
 static void resume_store(void)
 {
     struct Process *me = (struct Process *)FindTask(NULL);
@@ -6046,6 +6048,10 @@ static void resume_store(void)
     char line[160];
     BPTR fh;
     LONG i;
+    if (test_ran) {
+        amb_log("resume", "left as it was (a test run)");
+        return;
+    }
     me->pr_WindowPtr = (APTR)-1;
     if (!mp_loaded() || !np.list.pool || np.idx < 0 || np.idx >= np.list.count) {
         DeleteFile((CONST_STRPTR)RESUME_FILE);  /* nothing: none next time */
@@ -6586,6 +6592,7 @@ static void test_start(void)
     if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
         return;
     DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
+    test_ran = TRUE;
     amb_strlcpy(test_path, path, sizeof(test_path));
     err[0] = 0;
     if (mp_load_track(path, (const char *)FilePart((STRPTR)path), "test", song_format(path), 0,
