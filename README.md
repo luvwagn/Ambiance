@@ -124,7 +124,10 @@ Credits for the code, fonts and libraries Ambiance uses are under
   album or recently added, with covers and details beside the list. Plex
   converts each track to an MP3 this Amiga can decode: 22 kHz mono on a
   68020/030, 24 kHz stereo on a 68040/060 or faster; a fast Amiga with
-  flacdec.library plays MP3 and FLAC tracks as stored. Plain HTTP on your
+  flacdec.library plays MP3 and FLAC tracks as stored, and with a ZZ9000
+  (its firmware and drivers 3.0) AAC tracks are played as stored too,
+  decoded on the card's ARM from the bytes Ambiance fetches (Jellyfin's
+  likewise). Plain HTTP on your
   own network, so no AmiSSL is needed; with it, you can sign in at plex.tv
   instead of setting a token by hand, and your account's servers are
   listed too.

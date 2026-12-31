@@ -6561,7 +6561,7 @@ static void flac_slow_check(void)
  * list, and ENV:Ambiance/TestQuit the seconds after which Ambiance quits.
  * Both are read once and deleted. */
 static ULONG test_quit_at, test_seek_at, test_seek_to;
-static char test_path[300];
+static char test_path[300], test_name[64], test_fmt[8];
 
 static void test_start(void)
 {
@@ -6586,10 +6586,28 @@ static void test_start(void)
     if (GetVar((CONST_STRPTR)"Ambiance/TestPlay", (STRPTR)path, sizeof(path), GVF_GLOBAL_ONLY) <= 0)
         return;
     DeleteVar((CONST_STRPTR)"Ambiance/TestPlay", GVF_GLOBAL_ONLY);
-    amb_strlcpy(test_path, path, sizeof(test_path));
+    /* a file's path, an http:// URL, or a Plex part's key (/library/parts/
+     * ...: on the server chosen, with its token), as stored */
+    if (!strncmp(path, "/library/", 9) && plex.host[0]) {
+        sprintf(test_path, "http://%.63s:%lu%.180s", plex.host, (unsigned long)plex.port, path);
+        if (plex.token[0]) {
+            amb_strlcat(test_path, strchr(path, '?') ? "&X-Plex-Token=" : "?X-Plex-Token=",
+                        sizeof(test_path));
+            amb_strlcat(test_path, plex.token, sizeof(test_path));
+        }
+    } else {
+        amb_strlcpy(test_path, path, sizeof(test_path));
+    }
+    {
+        char *q = strchr(path, '?');        /* a URL's query (a key) stays out of the log */
+        if (q)
+            *q = 0;
+    }
+    amb_strlcpy(test_name, (const char *)FilePart((STRPTR)path), sizeof(test_name));
+    amb_strlcpy(test_fmt, song_format(path), sizeof(test_fmt));
     err[0] = 0;
-    if (mp_load_track(path, (const char *)FilePart((STRPTR)path), "test", song_format(path), 0,
-                      plex_decoder_cpu(), 0, 0, err, sizeof(err)))
+    if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(), 0, 0, err,
+                      sizeof(err)))
         mp_play(err, sizeof(err));
     sprintf(m, "TestPlay %.180s: %.200s", path, err[0] ? err : "started");
     amb_log("test", m);
@@ -14752,6 +14770,7 @@ static int app_main(void)
     }
     songs_can_play(caps.mp3_mpega || caps.mpega_own, caps.flacdec, caps.ambaudio);  /* what music lists show */
     st_can_aac(caps.ambaudio);
+    plex.aac = caps.ambaudio;       /* Plex's and Jellyfin's AAC, as stored (push mode) */
     st_set_emulator(caps.emulator);
     load_net_if();                  /* after: the interface's address, toward the server */
     load_radio_settings();
@@ -14855,9 +14874,8 @@ static int app_main(void)
             char m[160], err[100];
             test_seek_at = 0;
             err[0] = 0;
-            if (mp_load_track(test_path, (const char *)FilePart((STRPTR)test_path), "test",
-                              song_format(test_path), 0, plex_decoder_cpu(), test_seek_to, 0, err,
-                              sizeof(err)))
+            if (mp_load_track(test_path, test_name, "test", test_fmt, 0, plex_decoder_cpu(),
+                              test_seek_to, 0, err, sizeof(err)))
                 mp_play(err, sizeof(err));
             sprintf(m, "TestSeek: to %lu s: %.100s", (unsigned long)(test_seek_to / 1000),
                     err[0] ? err : "started");

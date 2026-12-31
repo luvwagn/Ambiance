@@ -37,6 +37,28 @@ struct AacPlay *aac_open(const char *path, ULONG start_ms, ULONG div, BOOL mono,
                          ULONG extra, void (*idle)(ULONG got), volatile BOOL *quit, char *err,
                          LONG errmax);
 
+/* Push mode (ambaudio.elf protocol 5): a server's file, its bytes from the
+ * playback process's own connection, handed to the ARM as it asks. */
+#define AAC_FEED_FAILED (-1)        /* AAR_E_IO: the fetch failed */
+
+struct AacFeed {
+    /* Up to max bytes that have come, without waiting: how many (0 none
+     * yet), or -1 at the end of this fetch (*status 0 the file's end, else
+     * AAC_FEED_FAILED). */
+    LONG (*take)(UBYTE *dst, ULONG max, LONG *status);
+    /* Wait for any of sigs, or (bytes TRUE) the connection's next bytes, a
+     * short while at most: the signals that came. */
+    ULONG (*wait)(ULONG sigs, BOOL bytes);
+    /* The file again, from offset (a Range request): FALSE failed. */
+    BOOL (*from)(ULONG offset);
+};
+
+/* As aac_open, the file's bytes from feed (size: its length, 0 unknown,
+ * then only ADTS opens). The connection is open at the file's start. */
+struct AacPlay *aac_open_push(const struct AacFeed *feed, ULONG size, ULONG start_ms, ULONG div,
+                              BOOL mono, struct AacInfo *info, ULONG extra, void (*idle)(ULONG got),
+                              volatile BOOL *quit, char *err, LONG errmax);
+
 /* The signals that wake it while it waits, from now on (AHI's hook takes
  * its own signal once the sound has started). */
 void aac_wake_on(struct AacPlay *p, ULONG extra);
