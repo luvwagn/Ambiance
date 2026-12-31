@@ -555,6 +555,7 @@ static struct {                     /* st_start_video's */
 } vid_next;
 
 static BOOL use_ahi;                /* Settings > Sound: AHI (st_use_ahi) */
+static ULONG ahi_music_hz;            /* the rate AHI's Music unit mixes at (st_use_ahi), 0 unknown */
 static BOOL paula14_on;             /* Settings > Sound: Paula's 14 bits (st_use_paula14) */
 static char mhi_driver[160];        /* Settings > Sound: MP3 by this MHI driver ("" mpega) */
 static BOOL card_mpega;             /* mpega.library is the ZZ9000 SDK's: it decodes on the card */
@@ -2405,6 +2406,8 @@ static void aac_play(void)
     ULONG div = 1, t0 = time_ms();
     LONG fmax = st.cpu >= 40 ? (st.ahi ? 48000 : 28000) : st.cpu >= 30 ? 24000 : 12000;
     BOOL mono = st.cpu < 40;
+    if (st.ahi && ahi_music_hz >= 8000 && (LONG)ahi_music_hz * 2 <= fmax)
+        fmax = (LONG)ahi_music_hz * 2 - 1;  /* AHI mixing at half or less: halved on the ARM, not by AHI */
     while (div < 4 && (LONG)(48000 / div) > fmax)
         div *= 2;                           /* the ARM halves: 48 kHz to 24, 44.1 to 22.05 */
     aac_err[0] = 0;
@@ -6176,9 +6179,35 @@ void st_use_paula14(BOOL on)
     paula14_on = on;
 }
 
+/* The rate AHI's Music unit mixes at, from its prefs (ENV:Sys/ahi.prefs:
+ * the AHIU chunk of unit 255, its frequency the 9th to 12th bytes): 0 if
+ * not known. Read with Settings > Sound's choice. */
+static ULONG ahi_prefs_hz(void)
+{
+    static UBYTE b[1024];
+    BPTR fh = Open((CONST_STRPTR)"ENV:Sys/ahi.prefs", MODE_OLDFILE);
+    LONG n, i;
+    if (!fh)
+        return 0;
+    n = Read(fh, b, sizeof(b));
+    Close(fh);
+    if (n < 12 || memcmp(b, "FORM", 4) || memcmp(b + 8, "PREF", 4))
+        return 0;
+    for (i = 12; i + 8 + 12 <= n; ) {
+        ULONG len = (ULONG)b[i + 4] << 24 | (ULONG)b[i + 5] << 16 | (ULONG)b[i + 6] << 8 | b[i + 7];
+        if (!memcmp(b + i, "AHIU", 4) && len >= 12 && b[i + 8] == AHI_NO_UNIT)
+            return (ULONG)b[i + 16] << 24 | (ULONG)b[i + 17] << 16 | (ULONG)b[i + 18] << 8 | b[i + 19];
+        if (len > (ULONG)n)
+            break;
+        i += 8 + (LONG)len + (LONG)(len & 1);
+    }
+    return 0;
+}
+
 void st_use_ahi(BOOL on)
 {
     use_ahi = on;
+    ahi_music_hz = on ? ahi_prefs_hz() : 0;
 }
 
 /* What plays came over HTTPS (redirects followed: the connection it is
