@@ -345,11 +345,12 @@ ULONG plex_track_byte(const struct Item *it, ULONG from_ms)
     return (size / 1000) * (from_ms / 10) / (total / 10000);
 }
 
-/* AAC by its codec (Plex's audioCodec) or container (Jellyfin's) */
+/* AAC by its codec: Plex's audioCodec, Jellyfin's audio stream's Codec (or,
+ * where it was not said, its container: "aac" is ADTS; an .m4a or .mp4 may
+ * hold ALAC, so those stay converted) */
 static BOOL is_aac_codec(const char *c)
 {
-    return !amb_stricmp(c, "aac") || !amb_stricmp(c, "m4a") || !amb_stricmp(c, "m4b") ||
-           !amb_stricmp(c, "mp4");
+    return !amb_stricmp(c, "aac");
 }
 
 /* Played as stored: MP3; FLAC with flacdec.library; AAC where the ZZ9000's
