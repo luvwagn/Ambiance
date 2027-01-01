@@ -3308,7 +3308,7 @@ static void whd_done(struct NetJob *j)
 /* Ambiance as UpdateKit sees it: its Installer script, where it is now */
 static const struct UkProject upd_project = {
     "Ambiance", AMB_VERSION, UPD_REPO, UPD_ASSET, UPD_AMINET_PLACE, UK_INSTALLER, "Install-Ambiance",
-    "Ambiance/InstallWhere", NULL, NULL, NULL, NULL, 1, NULL
+    "Ambiance/InstallWhere", NULL, NULL, NULL, NULL, 1, NULL, NULL    /* (proxy: ENV's) */
 };
 
 enum { UPDK_GITHUB = 1, UPDK_AMINET, UPDK_GET };

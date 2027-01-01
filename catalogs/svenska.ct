@@ -2146,6 +2146,9 @@ radio-browser.info hittades inte (DNS)
 MSG_34D70E8E
 Ingen socket (körs TCP/IP-stacken?)
 ; No socket (is the TCP/IP stack running?)
+MSG_73B60E1A
+Proxyn svarade inte
+; The proxy did not answer
 MSG_6A2F5761
 Anslutningen nekades
 ; The connection was refused
@@ -2179,6 +2182,12 @@ Filen kunde inte skrivas (full disk?)
 MSG_487CBFA7
 Hämtningen avbröts i förtid
 ; The download stopped short
+MSG_5F761E93
+Proxyn hittades inte (DNS)
+; The proxy could not be found (DNS)
+MSG_4F1971F7
+Anslutningen via proxyn misslyckades
+; The connection through the proxy failed
 MSG_05C477DC
 Ingen Plex-server svarade i det här nätverket
 ; No Plex server answered on this network

@@ -26,11 +26,19 @@
  * addresses of all.api.radio-browser.info, one chosen at random, its name
  * by reverse lookup (the Host the server answers to); a server that fails
  * gives way to the next.
+ *
+ * A proxy (UpdateKit's uk_proxy.c: ENV:https_proxy, http_proxy, all_proxy,
+ * no_proxy, as curl reads them) is connected to in the server's stead:
+ * HTTPS tunnelled through it, plain HTTP asked of an HTTP proxy with the
+ * whole address. Local servers (a Jellyfin or Plex at home, GDM and
+ * Jellyfin's discovery) never go through one. The stream (stream.c) uses
+ * the same.
  */
 #include "amb.h"
 #include "jfjson.h"
 #include "radiocsv.h"
 #include "plexxml.h"
+#include "updatekit.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -110,6 +118,14 @@ static BOOL find_api(struct NetJob *j)
     pref_seen = pref_seq;
     api.n = 0;
     if (!(h = gethostbyname((STRPTR)API_ALL)) || h->h_length != 4) {
+        if (net_proxied(FALSE, API_ALL)) {
+            /* no DNS here, but a proxy that has one: it finds a server */
+            api.addr[0] = 0;
+            amb_strlcpy(api.name[0], API_ALL, sizeof(api.name[0]));
+            api.n = 1;
+            api.next = 0;
+            return TRUE;
+        }
         set_err(j, _("radio-browser.info could not be found (DNS)"));
         return FALSE;
     }
@@ -208,7 +224,67 @@ static void bind_out(LONG s)
         amb_log("network", "could not go out from the interface chosen: the stack's choice");
 }
 
-static LONG open_conn(struct NetJob *j, ULONG addr, UWORD port_no)
+/* ---- proxies */
+static BOOL resolve(const char *host, ULONG *addr);
+
+static int env_get(void *u, const char *name, char *buf, int max)
+{
+    (void)u;
+    return (int)GetVar((CONST_STRPTR)name, (STRPTR)buf, max, GVF_GLOBAL_ONLY);
+}
+
+BOOL net_proxied(BOOL tls, const char *host)
+{
+    struct UkProxy px;
+    return (BOOL)uk_proxy_pick(NULL, env_get, NULL, tls, host, &px);
+}
+
+BOOL net_proxy_for(BOOL tls, const char *host, struct UkProxy *px, const char *who)
+{
+    char m[160], w[48];
+    if (!uk_proxy_pick(NULL, env_get, NULL, tls, host, px))
+        return FALSE;
+    uk_proxy_name(px, m, sizeof(m));       /* (never its login) */
+    sprintf(w, "%.24s: through the proxy", who);
+    amb_log(w, m);
+    return TRUE;
+}
+
+/* the tunnel's sending and receiving (before TLS) */
+struct TunIo {
+    struct NetJob *j;
+    LONG s;
+};
+
+static int tun_send(void *io, void *b, int n)
+{
+    struct TunIo *t = io;
+    for (;;) {
+        LONG w;
+        if (wait_sock(t->j, t->s, TRUE, READ_S) <= 0)
+            return -1;
+        w = send(t->s, b, n, 0);
+        if (w < 0 && Errno() == EWOULDBLOCK)
+            continue;
+        return (int)w;
+    }
+}
+
+static int tun_recv(void *io, void *b, int n)
+{
+    struct TunIo *t = io;
+    for (;;) {
+        LONG r;
+        if (wait_sock(t->j, t->s, FALSE, READ_S) <= 0)
+            return -1;
+        r = recv(t->s, b, n, 0);
+        if (r < 0 && Errno() == EWOULDBLOCK)
+            continue;
+        return (int)r;
+    }
+}
+
+static LONG open_conn(struct NetJob *j, ULONG addr, UWORD port_no, BOOL proxy)
 {
     struct sockaddr_in sa;
     LONG s, one = 1, e = 0, el = sizeof(e);
@@ -225,13 +301,14 @@ static LONG open_conn(struct NetJob *j, ULONG addr, UWORD port_no)
     memcpy(&sa.sin_addr, &addr, 4);
     if (connect(s, (struct sockaddr *)&sa, sizeof(sa)) < 0 && Errno() != EINPROGRESS) {
         CloseSocket(s);
-        set_err(j, _("The connection was refused"));
+        set_err(j, proxy ? _("The proxy did not answer") : _("The connection was refused"));
         return -1;
     }
     if (wait_sock(j, s, TRUE, CONNECT_S) <= 0 ||
         getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el) < 0 || e) {
         CloseSocket(s);
-        set_err(j, j->cancel ? _("Cancelled") : _("The server did not answer"));
+        set_err(j, j->cancel ? _("Cancelled") : proxy ? _("The proxy did not answer")
+                                                      : _("The server did not answer"));
         return -1;
     }
     return s;
@@ -556,13 +633,47 @@ static BOOL split_url(const char *url, char *host, LONG hmax, UWORD *port_no, ch
 static BOOL fetch(struct NetJob *j, ULONG addr, const char *host, UWORD port_no,
                   const char *path, BOOL secure)
 {
-    static char req[LOC_MAX + 600];        /* (the process's alone) */
-    char clen[80];
+    static char req[LOC_MAX + 1000], target[LOC_MAX + 240];    /* (the process's alone) */
+    char clen[80], auth[200];
+    struct UkProxy px;
     LONG s;
     APTR c = NULL;
-    BOOL ok;
-    if ((s = open_conn(j, addr, port_no)) < 0)
+    BOOL ok, prox = net_proxy_for(secure, host, &px, "network");
+    if (prox) {
+        /* the proxy in the server's stead */
+        if (!resolve(px.host, &addr)) {
+            set_err(j, _("The proxy could not be found (DNS)"));
+            return FALSE;
+        }
+        if ((s = open_conn(j, addr, (UWORD)px.port, TRUE)) < 0)
+            return FALSE;
+        if (!UK_PROXY_FORWARDS(&px, secure)) {
+            struct TunIo io;
+            char why[120], m[200];
+            io.j = j;
+            io.s = s;
+            if (!uk_proxy_tunnel(&px, host, port_no, tun_send, tun_recv, &io, why, sizeof(why))) {
+                sprintf(m, "%.60s: %.120s", host, why);
+                amb_log("network: proxy", m);
+                CloseSocket(s);
+                set_err(j, j->cancel ? _("Cancelled") : _("The connection through the proxy failed"));
+                return FALSE;
+            }
+        }
+    } else {
+        memset(&px, 0, sizeof(px));
+        if ((s = open_conn(j, addr, port_no, FALSE)) < 0)
+            return FALSE;
+    }
+    /* through an HTTP proxy, plain HTTP: the whole address, and its login */
+    auth[0] = 0;
+    if (UK_PROXY_FORWARDS(&px, secure))
+        uk_proxy_auth(&px, auth, sizeof(auth));
+    if (!uk_proxy_request_line(&px, secure, host, port_no, path, target, sizeof(target))) {
+        CloseSocket(s);
+        set_err(j, "The address is too long");
         return FALSE;
+    }
     if (secure && !(c = tls_start(j, s, host))) {
         CloseSocket(s);
         return FALSE;
@@ -577,9 +688,9 @@ static BOOL fetch(struct NetJob *j, ULONG addr, const char *host, UWORD port_no,
         strcpy(clen, j->post ? "Content-Length: 0\r\n" : "");
     sprintf(req,
             "%s %s HTTP/1.%s\r\nHost: %s\r\nUser-Agent: Ambiance/" AMB_VERSION
-            "\r\nAccept: */*\r\n%s%sConnection: close\r\n\r\n",
-            j->post == 2 ? "DELETE" : j->post ? "POST" : "GET", path, secure ? "1" : "0", host, clen,
-            j->extra);
+            "\r\nAccept: */*\r\n%s%s%sConnection: close\r\n\r\n",
+            j->post == 2 ? "DELETE" : j->post ? "POST" : "GET", target, secure ? "1" : "0", host, clen,
+            auth, j->extra);
     if (!send_all(j, s, c, req, strlen(req)) ||
         (j->post && j->send && !send_all(j, s, c, j->send, strlen(j->send)))) {
         tls_free(&tls, c);
@@ -904,7 +1015,7 @@ static void run(struct NetJob *j)
             } else if (hop == 0) {
                 amb_strlcpy(host, j->host, sizeof(host));
                 port_no = j->port ? j->port : secure ? 443 : 80;
-                if (!resolve(host, &addr)) {
+                if (!net_proxied(secure, host) && !resolve(host, &addr)) {   /* (a proxy: its own) */
                     set_err(j, _("That server could not be found (DNS)"));
                     return;
                 }
@@ -921,7 +1032,7 @@ static void run(struct NetJob *j)
             return;
         j->status = parse_response(j, loc, sizeof(loc));
         if (j->status >= 300 && j->status < 400 && loc[0]) {
-            struct hostent *h;
+            struct hostent *h = NULL;
             FreeVec(j->body);
             j->body = NULL;
             j->len = 0;
@@ -934,11 +1045,13 @@ static void run(struct NetJob *j)
                 return;
             }
             if (!split_url(loc, host, sizeof(host), &port_no, path, sizeof(path), &secure) ||
-                !(h = gethostbyname((STRPTR)host)) || h->h_length != 4) {
+                (!net_proxied(secure, host) &&
+                 (!(h = gethostbyname((STRPTR)host)) || h->h_length != 4))) {
                 set_err(j, _("The server sent us somewhere we cannot follow"));
                 return;
             }
-            memcpy(&addr, h->h_addr_list[0], 4);
+            if (h)
+                memcpy(&addr, h->h_addr_list[0], 4);
             is_api = FALSE;
             continue;
         }

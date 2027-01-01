@@ -2146,6 +2146,9 @@ radio-browser.info não encontrado (DNS)
 MSG_34D70E8E
 Sem socket (a pilha TCP/IP está ativa?)
 ; No socket (is the TCP/IP stack running?)
+MSG_73B60E1A
+O proxy não respondeu
+; The proxy did not answer
 MSG_6A2F5761
 A ligação foi recusada
 ; The connection was refused
@@ -2179,6 +2182,12 @@ Não foi possível escrever o ficheiro (disco cheio?)
 MSG_487CBFA7
 A transferência parou antes do fim
 ; The download stopped short
+MSG_5F761E93
+O proxy não foi encontrado (DNS)
+; The proxy could not be found (DNS)
+MSG_4F1971F7
+A ligação através do proxy falhou
+; The connection through the proxy failed
 MSG_05C477DC
 Nenhum servidor Plex respondeu nesta rede
 ; No Plex server answered on this network

@@ -2146,6 +2146,9 @@ radio-browser.info를 찾을 수 없습니다 (DNS)
 MSG_34D70E8E
 소켓 없음 (TCP/IP 스택이 실행 중인가요?)
 ; No socket (is the TCP/IP stack running?)
+MSG_73B60E1A
+프록시가 응답하지 않았습니다
+; The proxy did not answer
 MSG_6A2F5761
 연결이 거부되었습니다
 ; The connection was refused
@@ -2179,6 +2182,12 @@ MSG_56B1E221
 MSG_487CBFA7
 다운로드가 중간에 멈췄습니다
 ; The download stopped short
+MSG_5F761E93
+프록시를 찾을 수 없습니다 (DNS)
+; The proxy could not be found (DNS)
+MSG_4F1971F7
+프록시를 통한 연결에 실패했습니다
+; The connection through the proxy failed
 MSG_05C477DC
 이 네트워크에서 응답한 Plex 서버가 없습니다
 ; No Plex server answered on this network

@@ -2146,6 +2146,9 @@ radio-browser.info: δεν βρέθηκε (DNS)
 MSG_34D70E8E
 Χωρίς socket (τρέχει το TCP/IP;)
 ; No socket (is the TCP/IP stack running?)
+MSG_73B60E1A
+Ο proxy δεν απάντησε
+; The proxy did not answer
 MSG_6A2F5761
 Η σύνδεση απορρίφθηκε
 ; The connection was refused
@@ -2179,6 +2182,12 @@ MSG_56B1E221
 MSG_487CBFA7
 Η λήψη σταμάτησε πρόωρα
 ; The download stopped short
+MSG_5F761E93
+Ο proxy δεν βρέθηκε (DNS)
+; The proxy could not be found (DNS)
+MSG_4F1971F7
+Η σύνδεση μέσω του proxy απέτυχε
+; The connection through the proxy failed
 MSG_05C477DC
 Κανένας server Plex στο δίκτυο
 ; No Plex server answered on this network
