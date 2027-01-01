@@ -1018,15 +1018,6 @@ MSG_61F7924E
 MSG_0DE021DF
 Λήψη του Ambiance %s...
 ; Downloading Ambiance %s...
-MSG_32167311
-το αρχείο δεν έχει Install-Ambiance
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Δεν βρέθηκε το Installer
-; Installer was not found
-MSG_5673A653
-Δεν γράφεται το T:
-; T: could not be written
 MSG_7AD0498A
 Η ενημέρωση δεν κατέβηκε: %.100s
 ; The update could not be downloaded: %.100s

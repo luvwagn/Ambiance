@@ -13,3 +13,6 @@
 [submodule "extras/aac68k"]
 	path = extras/aac68k
 	url = https://github.com/luvwagn/aac.library.git
+[submodule "extras/updatekit"]
+	path = extras/updatekit
+	url = https://github.com/luvwagn/UpdateKit

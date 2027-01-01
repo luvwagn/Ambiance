@@ -1018,15 +1018,6 @@ Søger efter opdateringer...
 MSG_0DE021DF
 Henter Ambiance %s...
 ; Downloading Ambiance %s...
-MSG_32167311
-arkivet har ingen Install-Ambiance
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Installer blev ikke fundet
-; Installer was not found
-MSG_5673A653
-T: kunne ikke skrives til
-; T: could not be written
 MSG_7AD0498A
 Opdateringen kunne ikke hentes: %.100s
 ; The update could not be downloaded: %.100s

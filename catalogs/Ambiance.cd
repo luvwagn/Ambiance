@@ -42,13 +42,13 @@ Not enough memory for the animation's screen
 ; beets.c:536 beets.c:557 jellyfin.c:355
 MSG_0D3B3C12 (221985810//)
 (no name)
-; beets.c:708 main.c:12332 layouts/horizon.c:539
+; beets.c:708 main.c:12313 layouts/horizon.c:539
 MSG_027BDF10 (41672464//)
 Nothing here
 ; beets.c:719 jellyfin.c:286 plex.c:463
 MSG_441552F7 (1142248183//)
 Artists
-; beets.c:719 jellyfin.c:286 main.c:16768
+; beets.c:719 jellyfin.c:286 main.c:16749
 MSG_5C7535ED (1551185389//)
 Albums
 ; beets.c:720 jellyfin.c:286 plex.c:465
@@ -168,7 +168,7 @@ Program: %s
 ; igame.c:594
 MSG_6C384865 (1815627877//)
 Its file is not there (rescan in iGame)
-; igame.c:606 main.c:8161
+; igame.c:606 main.c:8142
 MSG_7EBB5FFE (2126209022//)
 Could not write T:Ambiance-run
 ; jellyfin.c:469 plex.c:732 plex.c:749
@@ -192,37 +192,37 @@ The server said %ld
 ; jellyfin.c:912
 MSG_7E52AA7E (2119346814//)
 Could not reach the server
-; jellyfin.c:917 main.c:12329
+; jellyfin.c:917 main.c:12310
 MSG_229E5121 (580800801//)
 The server answered with something unexpected
 ; main.c:62
 MSG_73F99D3C (1945738556//)
 Games
-; main.c:62 main.c:7704 main.c:7722
+; main.c:62 main.c:7685 main.c:7703
 MSG_5D4E86F0 (1565427440//)
 Mods
 ; main.c:62
 MSG_0F955E3F (261447231//)
 Demos
-; main.c:62 main.c:1890 main.c:4370
+; main.c:62 main.c:1890 main.c:4351
 MSG_63609FED (1667276781//)
 Videos
-; main.c:62 main.c:1888 main.c:4397
+; main.c:62 main.c:1888 main.c:4378
 MSG_0D70FEAE (225509038//)
 Pictures
-; main.c:62 main.c:1884 main.c:4426
+; main.c:62 main.c:1884 main.c:4407
 MSG_584A1D74 (1481252212//)
 Music
 ; main.c:62 main.c:2392 main.c:2704
 MSG_5675F954 (1450572116//)
 Radio
-; main.c:63 main.c:2391 main.c:4434
+; main.c:63 main.c:2391 main.c:4415
 MSG_4B058728 (1258653480//)
 Settings
-; main.c:63 main.c:4438
+; main.c:63 main.c:4419
 MSG_58E096DE (1491113694//)
 About
-; main.c:63 main.c:4442 main.c:6925
+; main.c:63 main.c:4423 main.c:6906
 MSG_6AA26665 (1789027941//)
 Now playing
 ; main.c:788
@@ -501,7 +501,7 @@ MSG_0065B852 (6666322//)
 ; main.c:1884
 MSG_4DAC8901 (1303152897//)
 Music folders
-; main.c:1886 main.c:7727
+; main.c:1886 main.c:7708
 MSG_674C644A (1733059658//)
 Modules
 ; main.c:1886
@@ -534,55 +534,55 @@ No spectrum: this player does not say what it plays
 ; main.c:2289
 MSG_5E18A4A5 (1578673317//)
 Flow: F shows it on the whole screen
-; main.c:2391 main.c:2494 main.c:13552
+; main.c:2391 main.c:2494 main.c:13533
 MSG_5561FD0B (1432485131//)
 General
-; main.c:2391 main.c:2495 main.c:9177
+; main.c:2391 main.c:2495 main.c:9158
 MSG_5A05D9B5 (1510332853//)
 Display
-; main.c:2392 main.c:2499 main.c:10488
+; main.c:2392 main.c:2499 main.c:10469
 MSG_33CA9A34 (868915764//)
 Sound
-; main.c:2392 main.c:2502 main.c:10527
+; main.c:2392 main.c:2502 main.c:10508
 MSG_1917381B (420952091//)
 Networking
-; main.c:2392 main.c:10498 main.c:10532
+; main.c:2392 main.c:10479 main.c:10513
 MSG_30B474E4 (817132772//)
 Plex
-; main.c:2392 main.c:2718 main.c:13558
+; main.c:2392 main.c:2718 main.c:13539
 MSG_6C2261DE (1814192606//)
 Network interface
-; main.c:2393 main.c:2762 main.c:13562
+; main.c:2393 main.c:2762 main.c:13543
 MSG_23140C4E (588516430//)
 Highest station bitrate
-; main.c:2393 main.c:2712 main.c:13564
+; main.c:2393 main.c:2712 main.c:13545
 MSG_360055B5 (905991605//)
 Stream buffer
-; main.c:2393 main.c:2771 main.c:13572
+; main.c:2393 main.c:2771 main.c:13553
 MSG_18162AC4 (404105924//)
 Station list server
 ; main.c:2394 main.c:2394 main.c:2501
 MSG_542FED8A (1412427146//)
 Folders
-; main.c:2394 main.c:2655 main.c:13494
+; main.c:2394 main.c:2655 main.c:13475
 MSG_1A73DB9B (443800475//)
 Language
-; main.c:2395 main.c:2497 main.c:13556
+; main.c:2395 main.c:2497 main.c:13537
 MSG_5B67C80C (1533528076//)
 Video
-; main.c:2395 main.c:2999 main.c:13704
+; main.c:2395 main.c:2999 main.c:13685
 MSG_585459EE (1481923054//)
 iGame
 ; main.c:2395
 MSG_6E156672 (1846896242//)
 WHDLoad
-; main.c:2395 main.c:2582 main.c:9241
+; main.c:2395 main.c:2582 main.c:9222
 MSG_68A32CF9 (1755524345//)
 Fonts
-; main.c:2396 main.c:13467
+; main.c:2396 main.c:13448
 MSG_00AC8B5C (11307868//)
 Full screen visual
-; main.c:2396 main.c:2663 main.c:3757
+; main.c:2396 main.c:2663 main.c:3745
 MSG_483075A5 (1211135397//)
 Updates
 ; main.c:2448
@@ -660,28 +660,28 @@ Smooth
 ; main.c:2536 main.c:2562 main.c:2564
 MSG_2AB32B77 (716385143//)
 Pixel
-; main.c:2551 main.c:10395 main.c:13440
+; main.c:2551 main.c:10376 main.c:13421
 MSG_2C041143 (738464067//)
 Text size
 ; main.c:2555 main.c:2558 main.c:2562
 MSG_5467EC76 (1416096886//)
 Style
-; main.c:2580 main.c:9070 main.c:9182
+; main.c:2580 main.c:9051 main.c:9163
 MSG_1624E3CC (371516364//)
 Screen mode
 ; main.c:2584
 MSG_12F3CD32 (317967666//)
 %ld-bit
-; main.c:2585 main.c:10379 main.c:13502
+; main.c:2585 main.c:10360 main.c:13483
 MSG_21AE5640 (565073472//)
 Colour depth
 ; main.c:2589
 MSG_63678BEE (1667730414//)
 Double buffering
-; main.c:2593 main.c:10411 main.c:13444
+; main.c:2593 main.c:10392 main.c:13425
 MSG_1A29FF2A (438959914//)
 Colours
-; main.c:2597 main.c:13446
+; main.c:2597 main.c:13427
 MSG_7788421F (2005418527//)
 Layout
 ; main.c:2599
@@ -732,7 +732,7 @@ stations up to %s
 ; main.c:2706 main.c:2708
 MSG_424097EC (1111529452//)
 On, no server chosen
-; main.c:2709 main.c:13241
+; main.c:2709 main.c:13222
 MSG_207A7281 (544895617//)
 Not signed in
 ; main.c:2717
@@ -783,28 +783,28 @@ radio-browser.info's servers could not be found
 ; main.c:2830
 MSG_3E7F369F (1048524447//)
 now %.30s, %ld ms
-; main.c:2832 main.c:10578
+; main.c:2832 main.c:10559
 MSG_62CD57D2 (1657624530//)
 none answered
-; main.c:2844 main.c:3247 main.c:3549
+; main.c:2844 main.c:3247 main.c:3532
 MSG_1B68D598 (459855256//)
 no answer
 ; main.c:2866
 MSG_3F3927CF (1060710351//)
 Plex server
-; main.c:2868 main.c:11875 main.c:13171
+; main.c:2868 main.c:11856 main.c:13152
 MSG_23B63BC7 (599145415//)
 none chosen
-; main.c:2872 main.c:10584
+; main.c:2872 main.c:10565
 MSG_1A42C214 (440582676//)
 signed in
 ; main.c:2873
 MSG_51A683F2 (1369867250//)
 Sign out of plex.tv
-; main.c:2874 main.c:12075
+; main.c:2874 main.c:12056
 MSG_123ED553 (306107731//)
 Sign in at plex.tv
-; main.c:2875 main.c:12071
+; main.c:2875 main.c:12052
 MSG_2D9C8A61 (765233761//)
 needs HTTPS (Settings > Networking)
 ; main.c:2883
@@ -873,7 +873,7 @@ the most accurate
 ; main.c:2953
 MSG_313B727C (825979516//)
 about a tenth less work
-; main.c:2957 main.c:13430
+; main.c:2957 main.c:13411
 MSG_7B5C3E86 (2069642886//)
 MHI and the ZZ9000's mpega.library decode MP3 at their best
 ; main.c:2994
@@ -957,16 +957,16 @@ WHDLoad starts games and demos installed to hard disk, as iGame lists them. It i
 ; main.c:3160
 MSG_5610C80E (1443940366//)
 Ambiance can fetch WHDLoad's user package from its author's site, whdload.de (free of charge), and put WHDLoad and its tools in C:.
-; main.c:3163 main.c:3741
+; main.c:3163 main.c:3729
 MSG_4EA477C4 (1319401412//)
 Unpacking it needs xadmaster.library (Aminet: util/arc/xadmaster000.lha) or LhA in C: (Aminet: util/arc/lha.run). Neither is installed.
-; main.c:3166 main.c:3693
+; main.c:3166 main.c:3681
 MSG_43357FD6 (1127579606//)
 The network is not up.
-; main.c:3169 main.c:3728
+; main.c:3169 main.c:3716
 MSG_416B0131 (1097531697//)
 Downloading: %lu of %lu KB
-; main.c:3172 main.c:3731
+; main.c:3172 main.c:3719
 MSG_6A00DB1C (1778440988//)
 Downloading: %lu KB
 ; main.c:3175
@@ -981,10 +981,10 @@ Games stops asking
 ; main.c:3186
 MSG_1825F809 (405141513//)
 Install WHDLoad...
-; main.c:3199 main.c:3433 main.c:3454
+; main.c:3199 main.c:3431 main.c:3452
 MSG_1BC13EBC (465649340//)
 The network is not up
-; main.c:3203 main.c:3458
+; main.c:3203 main.c:3456
 MSG_59611893 (1499535507//)
 Unpacking needs xadmaster.library or C:LhA
 ; main.c:3220
@@ -1002,1075 +1002,1066 @@ WHDLoad could not be downloaded: %.100s
 ; main.c:3255
 MSG_3C373586 (1010251142//)
 Unpacking WHDLoad...
-; main.c:3264
+; main.c:3268
 MSG_5919FA2F (1494874671//)
 WHDLoad was not installed: %.120s
-; main.c:3394
+; main.c:3392
 MSG_28B4D597 (682939799//)
 %s is out
-; main.c:3396
+; main.c:3394
 MSG_7794410D (2006204685//)
 Once a week
-; main.c:3440
+; main.c:3438
 MSG_61F7924E (1643614798//)
 Checking for updates...
-; main.c:3486
+; main.c:3484
 MSG_0DE021DF (232792543//)
 Downloading Ambiance %s...
-; main.c:3514
-MSG_32167311 (840332049//)
-the archive has no Install-Ambiance
-; main.c:3519
-MSG_3A4869E3 (977824227//)
-Installer was not found
-; main.c:3523
-MSG_5673A653 (1450419795//)
-T: could not be written
-; main.c:3548
+; main.c:3531
 MSG_7AD0498A (2060470666//)
 The update could not be downloaded: %.100s
-; main.c:3557
+; main.c:3540
 MSG_38BE99D9 (952015321//)
 Unpacking...
-; main.c:3562
+; main.c:3547
 MSG_38BF5D64 (952065380//)
 Ambiance %s is ready to install
-; main.c:3569
+; main.c:3554
 MSG_6B266F85 (1797681029//)
 The update was not unpacked: %.100s
-; main.c:3603
+; main.c:3590
 MSG_39427F2C (960659244//)
 Ambiance %s is out: Settings > General > Updates
-; main.c:3609
+; main.c:3596
 MSG_591364A3 (1494443171//)
 Aminet has no newer Ambiance
-; main.c:3609
+; main.c:3596
 MSG_5CAD52CF (1554862799//)
 Ambiance is up to date
-; main.c:3623 main.c:3700
+; main.c:3610 main.c:3688
 MSG_652A55CE (1697273294//)
 Could not check: %.100s
-; main.c:3675
+; main.c:3663
 MSG_6FE0BB6B (1876999019//)
 Downloading Ambiance: %lu of %lu KB
-; main.c:3678
+; main.c:3666
 MSG_6AD53092 (1792356498//)
 Downloading Ambiance: %lu KB
-; main.c:3688
+; main.c:3676
 MSG_43161FBE (1125523390//)
 This is Ambiance %s (%s)
-; main.c:3690
+; main.c:3678
 MSG_1525E86D (354805869//)
 Check once a week
-; main.c:3690
+; main.c:3678
 MSG_442264B4 (1143104692//)
 as Ambiance starts
-; main.c:3695
+; main.c:3683
 MSG_6626F2F5 (1713828597//)
 Checking...
-; main.c:3697
+; main.c:3685
 MSG_4F0E0677 (1326319223//)
 Check now
-; main.c:3705
+; main.c:3693
 MSG_4A893EF6 (1250508534//)
 Aminet has %s (it can lag behind GitHub)
-; main.c:3708
+; main.c:3696
 MSG_78EF4B1F (2028948255//)
 This is the newest release
-; main.c:3712
+; main.c:3700
 MSG_420372BE (1107522238//)
 today
-; main.c:3714
+; main.c:3702
 MSG_33BBEAA3 (867953315//)
 %ld day ago
-; main.c:3714
+; main.c:3702
 MSG_007B31FE (8073726//)
 %ld days ago
-; main.c:3715
+; main.c:3703
 MSG_1061FD96 (274857366//)
 Last checked: %s
-; main.c:3719
+; main.c:3707
 MSG_66FE205D (1727930461//)
 Ambiance %s is out
-; main.c:3734
+; main.c:3722
 MSG_1344107C (323227772//)
 Quit and install
-; main.c:3735
+; main.c:3723
 MSG_2CBFC487 (750765191//)
 Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
-; main.c:3738
+; main.c:3726
 MSG_33217A11 (857831953//)
 Download and install %s
-; main.c:3745
+; main.c:3733
 MSG_091EBD33 (153009459//)
 What's new
-; main.c:3749
+; main.c:3737
 MSG_3A68B3BB (979940283//)
 A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
-; main.c:3761
+; main.c:3749
 MSG_7FD47F55 (2144632661//)
 Ambiance checks for updates once a week
-; main.c:3762
+; main.c:3750
 MSG_2C2045A3 (740312483//)
 Ambiance no longer checks for updates by itself
-; main.c:3809
+; main.c:3790
 MSG_72928549 (1922205001//)
 iGame's list: %ld games, %ld demos
-; main.c:3811
+; main.c:3792
 MSG_7209FC67 (1913257063//)
 iGame's list could not be read
-; main.c:3955
+; main.c:3936
 MSG_50BCAC0E (1354542094//)
 RTG only
-; main.c:3972
+; main.c:3953
 MSG_4D914B4E (1301367630//)
 Automatic: 
-; main.c:3982
+; main.c:3963
 MSG_3C898263 (1015644771//)
 same mode as Workbench
-; main.c:3999
+; main.c:3980
 MSG_4E33514A (1311985994//)
 16-bit: quicker
-; main.c:4001
+; main.c:3982
 MSG_7E3D4370 (2117944176//)
 32-bit: finest pictures and video
-; main.c:4036 main.c:9090
+; main.c:4017 main.c:9071
 MSG_0F9ADE75 (261807733//)
 Credits
-; main.c:4037 main.c:9100
+; main.c:4018 main.c:9081
 MSG_589D7E42 (1486716482//)
 System information
-; main.c:4039 main.c:13143
+; main.c:4020 main.c:13124
 MSG_692FB19D (1764733341//)
 Plex in Ambiance
-; main.c:4040 main.c:13210
+; main.c:4021 main.c:13191
 MSG_5DB50655 (1572144725//)
 Jellyfin in Ambiance
-; main.c:4054
+; main.c:4035
 MSG_718F9B3E (1905236798//)
 (c) 2026 Brian King, under the MIT licence
-; main.c:4056
+; main.c:4037
 MSG_57A8AEF0 (1470672624//)
 Fonts: Pixelify Sans (c) 2021 The Pixelify Sans Project Authors, Galmuri (c) 2019-2025 Lee Minseo, Ark Pixel Font (c) 2021 TakWolf, Rubik (c) 2015 The Rubik Project Authors, and Geologica (c) 2020 The Geologisk Project Authors, all under the SIL Open Font License 1.1. The amb-pixel and amb-galmuri fonts are Modified Versions of Pixelify Sans and Galmuri.
-; main.c:4062
+; main.c:4043
 MSG_2B3D5B66 (725441382//)
 Code: libnix C runtime (public domain). The EaglePlayer host follows HippoPlayer's (MIT licence, (c) 2017 Kari-Pekka Koljonen).
-; main.c:4065
+; main.c:4046
 MSG_3D495145 (1028215109//)
 Spectrum analyser: HippoPlayer's (MIT licence, (c) 2017 Kari-Pekka Koljonen), with Tom Roberts' fixed-point FFT (1989).
-; main.c:4068
+; main.c:4049
 MSG_3F32F17E (1060303230//)
 8-channel modules: mixed the way ProTracker 4.1's mixer does it (MIT licence, (c) 2026 Akustikrausch (Andreas Wendorf); ProTracker 4.1: github.com/akustikrausch/protracker4).
-; main.c:4072
+; main.c:4053
 MSG_7AD43A09 (2060728841//)
 Used if installed, not included, each under its own licence: Amiga Game Selector, WHDLoad, AHI, MHI drivers, mpega.library, datatypes, AmiSSL.
-; main.c:4075
+; main.c:4056
 MSG_64ED99F8 (1693293048//)
 FLAC: flacdec.library (c) 2026 Renaud Schweingruber, with dr_flac by David Reid (public domain or MIT-0), used if installed, not included. It is free to use and to pass on in its own unchanged archive (Aminet: util/libs/flacdec).
-; main.c:4079
+; main.c:4060
 MSG_56CB434E (1456161614//)
 Amiga is a trademark of its owner. Games, demos, music and pictures belong to their authors. Licence texts are in the Licences drawer.
-; main.c:4081
+; main.c:4062
 MSG_5263208D (1382228109//)
 This front-end inspired by the efforts of Paul Vince's Amiga Game Selector
-; main.c:4192
+; main.c:4173
 MSG_07ED33C3 (132985795//)
 Pictures: %.100s
-; main.c:4282
+; main.c:4263
 MSG_749CDC88 (1956437128//)
 Videos: %.100s
-; main.c:4308
+; main.c:4289
 MSG_40EDAFB4 (1089318836//)
 No %s here
-; main.c:4308
+; main.c:4289
 MSG_190B5576 (420173174//)
 %s is empty
-; main.c:4310
+; main.c:4291
 MSG_1018D7F4 (270063604//)
 No pictures folder: Settings > Folders > Pictures
-; main.c:4385
+; main.c:4366
 MSG_299412DB (697570011//)
 No animations found: Ambiance looks for them in %s.
-; main.c:4386
+; main.c:4367
 MSG_6A5613A3 (1784026019//)
 %s has no animations in it.
-; main.c:4388
+; main.c:4369
 MSG_4ED4752C (1322546476//)
 No videos found. Ambiance looks in VIDEOS:, the folders of Settings > Folders > Videos, and on AGS %s and %s.
-; main.c:4410
+; main.c:4391
 MSG_481007A3 (1209010083//)
 No pictures found: Ambiance looks for them in %s.
-; main.c:4411
+; main.c:4392
 MSG_6A91D3DF (1787941855//)
 %s has no pictures in it.
-; main.c:4413
+; main.c:4394
 MSG_5A0D1EB1 (1510809265//)
 No pictures found. Ambiance looks for them in PICTURES:, in the folders of Settings > Folders > Pictures, and on AGS in %s.
-; main.c:4774
+; main.c:4755
 MSG_42D8D701 (1121507073//)
 Sun
-; main.c:4774
+; main.c:4755
 MSG_4EA382E1 (1319338721//)
 Mon
-; main.c:4774
+; main.c:4755
 MSG_7AB4F425 (2058679333//)
 Tue
-; main.c:4774
+; main.c:4755
 MSG_74645757 (1952733015//)
 Wed
-; main.c:4774
+; main.c:4755
 MSG_0699308C (110702732//)
 Thu
-; main.c:4775
+; main.c:4756
 MSG_2663FBE8 (644086760//)
 Fri
-; main.c:4775
+; main.c:4756
 MSG_38A72A77 (950479479//)
 Sat
-; main.c:4776
+; main.c:4757
 MSG_46F2CEAE (1190317742//)
 Jan
-; main.c:4776
+; main.c:4757
 MSG_278D4B82 (663571330//)
 Feb
-; main.c:4776
+; main.c:4757
 MSG_42A7ED2B (1118301483//)
 Mar
-; main.c:4776
+; main.c:4757
 MSG_03F51DF2 (66395634//)
 Apr
-; main.c:4776
+; main.c:4757
 MSG_3BA7E226 (1000858150//)
 May
-; main.c:4777
+; main.c:4758
 MSG_46C131E2 (1187066338//)
 Jun
-; main.c:4777
+; main.c:4758
 MSG_44C12EBC (1153511100//)
 Jul
-; main.c:4777
+; main.c:4758
 MSG_20EE8FD4 (552505300//)
 Aug
-; main.c:4777
+; main.c:4758
 MSG_2CB1A4EF (749839599//)
 Sep
-; main.c:4777
+; main.c:4758
 MSG_11D1F3E9 (298972137//)
 Oct
-; main.c:4778
+; main.c:4759
 MSG_0A3DC404 (171820036//)
 Nov
-; main.c:4778
+; main.c:4759
 MSG_275E7A73 (660503155//)
 Dec
-; main.c:5176 main.c:5224
+; main.c:5157 main.c:5205
 MSG_3705878B (923109259//)
 Up/Down  move    Right/Fire  open    Return  play    Left/Esc  back
-; main.c:5179
+; main.c:5160
 MSG_56178B52 (1444383570//)
 Up/Down  choose      Esc twice  quit
-; main.c:5179
+; main.c:5160
 MSG_11D91495 (299439253//)
 Esc twice quit
-; main.c:5181
+; main.c:5162
 MSG_4B5CD1EF (1264374255//)
 Up/Down  choose      Right/Fire  open      Esc twice  quit
-; main.c:5182
+; main.c:5163
 MSG_3804081F (939788319//)
 Fire open  Esc twice quit
-; main.c:5184
+; main.c:5165
 MSG_2BD6BD72 (735493490//)
 Up/Down  scroll      Fire/Return  view      Left/Esc  back
-; main.c:5185 main.c:5195 main.c:5209
+; main.c:5166 main.c:5176 main.c:5190
 MSG_4F05244A (1325737034//)
 Fire view  Esc back
-; main.c:5187
+; main.c:5168
 MSG_0E23C285 (237224581//)
 Up/Down  scroll      Fire/Return  play      Left/Esc  back
-; main.c:5188 main.c:5198 main.c:5206
+; main.c:5169 main.c:5179 main.c:5187
 MSG_67E35425 (1742951461//)
 Fire play  Esc back
-; main.c:5194 main.c:5209
+; main.c:5175 main.c:5190
 MSG_169BF20A (379318794//)
 Up/Down  move    Fire/Return  view    Left/Esc  back
-; main.c:5197 main.c:5206 main.c:5234
+; main.c:5178 main.c:5187 main.c:5215
 MSG_6C808185 (1820361093//)
 Up/Down  move    Fire/Return  play    Left/Esc  back
-; main.c:5200
+; main.c:5181
 MSG_6DAF7CE6 (1840217318//)
 Up/Down  move    Fire  slideshow    Right  open    Left/Esc  back
-; main.c:5201
+; main.c:5182
 MSG_1F838A3C (528714300//)
 Fire show  Right open
-; main.c:5202
+; main.c:5183
 MSG_11F23D61 (301088097//)
 Up/Down  move    Fire/Right  open    Left/Esc  back
-; main.c:5202 main.c:5219
+; main.c:5183 main.c:5200
 MSG_41738E8F (1098092175//)
 Fire open  Esc back
-; main.c:5212
+; main.c:5193
 MSG_59045BF0 (1493457904//)
 Up/Down  move    Fire  use this server    Left/Esc  back
-; main.c:5213
+; main.c:5194
 MSG_481DF333 (1209922355//)
 Fire use it  Esc back
-; main.c:5216
+; main.c:5197
 MSG_29E8EF53 (703131475//)
 Up/Down  move    Fire/Return  play    Right  about it    Left/Esc  back
-; main.c:5217
+; main.c:5198
 MSG_463F7CE7 (1178565863//)
 Fire play  Right info
-; main.c:5219
+; main.c:5200
 MSG_1710A7DF (386967519//)
 Up/Down  move    Right/Fire  open    Left/Esc  back
-; main.c:5221
+; main.c:5202
 MSG_341D99F5 (874355189//)
 Up/Down  move    Right  details    Fire/Return  play    Left/Esc  back
-; main.c:5225
+; main.c:5206
 MSG_0B4D231C (189604636//)
 Fire open  Ret play  Esc back
-; main.c:5227
+; main.c:5208
 MSG_3EBC8DC1 (1052544449//)
 Fire/Return  play      Up/Down  scroll      Left/Esc  back
-; main.c:5230
+; main.c:5211
 MSG_6F2C1751 (1865160529//)
 Left/Right  choose    Fire  press    Up/Down  volume    Space  pause    Esc  back
-; main.c:5231
+; main.c:5212
 MSG_4372AA87 (1131588231//)
 Fire press  Up/Dn vol  Esc back
-; main.c:5235
+; main.c:5216
 MSG_2B8E61B8 (730751416//)
 Up/Down  scroll      Left/Esc  back
-; main.c:5235
+; main.c:5216
 MSG_642000D2 (1679818962//)
 Up/Down scroll  Esc back
-; main.c:6845
+; main.c:6826
 MSG_61B4DC81 (1639242881//)
 That was the last track
-; main.c:6846
+; main.c:6827
 MSG_2208340A (570962954//)
 That was the last station in the list
-; main.c:6847
+; main.c:6828
 MSG_3652522E (911364654//)
 That was the last module in the folder
-; main.c:6868
+; main.c:6849
 MSG_1CAF7095 (481259669//)
 This module cannot be moved through
-; main.c:6897
+; main.c:6878
 MSG_0B3E0086 (188612742//)
 Loop on: it plays again at its end
-; main.c:6898
+; main.c:6879
 MSG_0144F316 (21295894//)
 Loop off: it stops at its end
-; main.c:6902 classic/classic.c:1814
+; main.c:6883 classic/classic.c:1814
 MSG_551A6630 (1427793456//)
 Muted
-; main.c:6902
+; main.c:6883
 MSG_230A5085 (587878533//)
 Sound on
-; main.c:7126
+; main.c:7107
 MSG_7DDFAD41 (2111810881//)
 This Amiga is too slow to decode FLAC smoothly
-; main.c:7127
+; main.c:7108
 MSG_0D65D8B7 (224778423//)
 Too slow for FLAC: try Request lower quality audio
-; main.c:7336
+; main.c:7317
 MSG_0BBA80CF (196772047//)
 That track could not be played
-; main.c:7350
+; main.c:7331
 MSG_052FF533 (87029043//)
 The track could not be started there
-; main.c:7389 stream.c:1406
+; main.c:7370 stream.c:1406
 MSG_369379DB (915634651//)
 The station stopped sending
-; main.c:7706
+; main.c:7687
 MSG_50DE0E1B (1356729883//)
 No modules found. Ambiance looks for them in MODS:, in the folders of Settings > Folders > Modules, and on AGS in %s and %s (its menu music).
-; main.c:7711
+; main.c:7692
 MSG_6870F104 (1752232196//)
 It plays ProTracker modules itself, and hundreds of other formats (OctaMED, TFMX, Future Composer, SID...) with EaglePlayer's and DeliTracker's players, all on the Amiga's own sound.
-; main.c:7716
+; main.c:7697
 MSG_2E3C8991 (775719313//)
 EaglePlayer was not found: for those formats, install it from Aminet (mus/play/Eagleplayer) with its own installer.
-; main.c:7729
+; main.c:7710
 MSG_1B1E85CB (454985163//)
 C64 music
-; main.c:7731
+; main.c:7712
 MSG_7F6215F5 (2137134581//)
 Menu music
-; main.c:7733
+; main.c:7714
 MSG_0D90C4A2 (227591330//)
 Modules (MODS:)
-; main.c:7737
+; main.c:7718
 MSG_66E86F1F (1726508831//)
 Modules: %.100s
-; main.c:7741
+; main.c:7722
 MSG_0B5B4D9C (190533020//)
 More formats: EaglePlayer, from Aminet (mus/play/Eagleplayer)
-; main.c:7909 main.c:9003
+; main.c:7890 main.c:8984
 MSG_1361020B (325124619//)
 No pictures in that folder
-; main.c:7912 main.c:8130 main.c:8505
+; main.c:7893 main.c:8111 main.c:8486
 MSG_17B11033 (397479987//)
 Loading...
-; main.c:7915 main.c:10735 main.c:12076
+; main.c:7896 main.c:10716 main.c:12057
 MSG_46C7288D (1187457165//)
 Too many levels open
-; main.c:7926 main.c:7952 main.c:7966
+; main.c:7907 main.c:7933 main.c:7947
 MSG_5116954E (1360434510//)
 Could not open that folder
-; main.c:7926
+; main.c:7907
 MSG_6FF9045E (1878590558//)
 That folder has no pictures
-; main.c:7943
+; main.c:7924
 MSG_54FCB2C5 (1425846981//)
 The music library could not be read: %.60s
-; main.c:7952
+; main.c:7933
 MSG_4F992A62 (1335437922//)
 No MP3 or FLAC files in that folder
-; main.c:7966
+; main.c:7947
 MSG_15E6DCFA (367451386//)
 That folder has no modules
-; main.c:7983
+; main.c:7964
 MSG_7722EDBF (1998777791//)
 iGame's list is not read now
-; main.c:7983
+; main.c:7964
 MSG_1E5D9885 (509450373//)
 That list is empty
-; main.c:7998
+; main.c:7979
 MSG_6D9550B1 (1838502065//)
 Could not open that menu
-; main.c:7998
+; main.c:7979
 MSG_3030A110 (808493328//)
 That menu is empty
-; main.c:8150
+; main.c:8131
 MSG_38FE5F25 (956194597//)
 iGame's list no longer has that entry
-; main.c:8223
+; main.c:8204
 MSG_0C682AC4 (208153284//)
 %ld/%ld   %s   %s%s
-; main.c:8224
+; main.c:8205
 MSG_2D43D301 (759419649//)
    Slideshow
-; main.c:8227
+; main.c:8208
 MSG_359B5B48 (899373896//)
 Left/Right  previous/next    Fire  pause    Esc  back
-; main.c:8228
+; main.c:8209
 MSG_7ED0D392 (2127614866//)
 Left/Right  previous/next    Fire  slideshow    Esc  back
-; main.c:8449
+; main.c:8430
 MSG_152E3E65 (355352165//)
 Not enough memory for the viewer
-; main.c:8473
+; main.c:8454
 MSG_21238256 (555975254//)
 not sent by %.50s
-; main.c:8474 main.c:8505
+; main.c:8455 main.c:8486
 MSG_74BBD86D (1958467693//)
 Esc  back
-; main.c:8505
+; main.c:8486
 MSG_00FED3FC (16700412//)
 Loading from Plex...
-; main.c:8890
+; main.c:8871
 MSG_2DD7976F (769103727//)
 Not a picture: an IFF %s file
-; main.c:8922 main.c:12386
+; main.c:8903 main.c:12367
 MSG_4FD7ED09 (1339550985//)
 Slideshow of these %ld photos
-; main.c:9118
+; main.c:9099
 MSG_5123470D (1361266445//)
 That mode %.60s
-; main.c:9190
+; main.c:9171
 MSG_2EF5225D (787817053//)
 Could not open that screen mode
-; main.c:9253 main.c:9470
+; main.c:9234 main.c:9451
 MSG_66DF0CD5 (1725893845//)
 The window could not open: full screen
-; main.c:9615 main.c:9620
+; main.c:9596 main.c:9601
 MSG_4926346E (1227240558//)
 Iconify needs Workbench
-; main.c:9619
+; main.c:9600
 MSG_32414422 (843138082//)
 Quit Ambiance
-; main.c:9800
+; main.c:9781
 MSG_336326B3 (862135987//)
 Track %ld of %ld
-; main.c:9800
+; main.c:9781
 MSG_41D16C8A (1104243850//)
 %ld of %ld
-; main.c:9803 classic/classic.c:2246
+; main.c:9784 classic/classic.c:2246
 MSG_716687B8 (1902544824//)
 Nothing playing
-; main.c:9810 plex.c:549 plex.c:573
+; main.c:9791 plex.c:549 plex.c:573
 MSG_7A38DB91 (2050546577//)
 (no title)
-; main.c:9816 stream.c:1297 stream.c:1350
+; main.c:9797 stream.c:1297 stream.c:1350
 MSG_063F19EE (104798702//)
 Stopped
-; main.c:9818 classic/classic.c:1914 classic/classic.c:2150
+; main.c:9799 classic/classic.c:1914 classic/classic.c:2150
 MSG_44D22F83 (1154625411//)
 Connecting...
-; main.c:9820 classic/classic.c:1915 classic/classic.c:2152
+; main.c:9801 classic/classic.c:1915 classic/classic.c:2152
 MSG_6038FAB1 (1614346929//)
 Buffering...
-; main.c:9848 classic/classic.c:2265
+; main.c:9829 classic/classic.c:2265
 MSG_085A357E (140129662//)
    by %s
-; main.c:10384
+; main.c:10365
 MSG_64B20C7B (1689390203//)
 32 bits would not open here: 16-bit instead
-; main.c:10482
+; main.c:10463
 MSG_4C560A92 (1280707218//)
 Connections: the stack's choice of interface
-; main.c:10483
+; main.c:10464
 MSG_247B55C3 (612062659//)
 Connections go out from this interface
-; main.c:10558
+; main.c:10539
 MSG_3A5C57BD (979130301//)
 a media server (jellyfin.org)
-; main.c:10562
+; main.c:10543
 MSG_6D7302F2 (1836253938//)
 Server
-; main.c:10577
+; main.c:10558
 MSG_7774E024 (2004148260//)
 Look for servers on this network
-; main.c:10578
+; main.c:10559
 MSG_56E190E8 (1457623272//)
 looking...
-; main.c:10580 main.c:10858
+; main.c:10561 main.c:10839
 MSG_21F2CA37 (569559607//)
 Type a server's address
-; main.c:10582
+; main.c:10563
 MSG_60A63E12 (1621507602//)
 User
-; main.c:10585
+; main.c:10566
 MSG_0B4F3C70 (189742192//)
 Sign out
-; main.c:10586
+; main.c:10567
 MSG_744BE623 (1951131171//)
 Sign in
-; main.c:10586
+; main.c:10567
 MSG_01C0A2B0 (29401776//)
 choose a server first
-; main.c:10588
+; main.c:10569
 MSG_2DC2A95F (767732063//)
 signing in...
-; main.c:10592
+; main.c:10573
 MSG_7730BC18 (1999682584//)
 Films
-; main.c:10593
+; main.c:10574
 MSG_5B59648A (1532585098//)
 Picture size
-; main.c:10594
+; main.c:10575
 MSG_19596FB6 (425291702//)
 small: 320 wide, MPEG-1 (the CPU decodes)
-; main.c:10595
+; main.c:10576
 MSG_6C2F61C3 (1815044547//)
 large: up to 720 x 576, MPEG-2 (the ZZ9000 decodes)
-; main.c:10596
+; main.c:10577
 MSG_568457D9 (1451513817//)
 automatic: by what decodes it
-; main.c:10643
+; main.c:10624
 MSG_59529DB2 (1498586546//)
 Jellyfin: sign in to %.60s (Settings > Networking > Jellyfin)
-; main.c:10653
+; main.c:10634
 MSG_51FCE0BE (1375527102//)
 Jellyfin photos on %.80s
-; main.c:10653
+; main.c:10634
 MSG_53D9B262 (1406775906//)
 Jellyfin: %.80s
-; main.c:10725
+; main.c:10706
 MSG_2EDB4C7E (786123902//)
 Return: OK   Esc: cancel
-; main.c:10818
+; main.c:10799
 MSG_1CA86BFC (480799740//)
 Looking for Jellyfin servers...
-; main.c:10841
+; main.c:10822
 MSG_1289C444 (311018564//)
 That is not an address
-; main.c:10857
+; main.c:10838
 MSG_529C37FD (1385969661//)
 The server's address (name or numbers, and :port if not 8096)
-; main.c:10873
+; main.c:10854
 MSG_12C8DC90 (315153552//)
 Signing in to %.60s...
-; main.c:10883
+; main.c:10864
 MSG_2CC30838 (750979128//)
 Password
-; main.c:10890
+; main.c:10871
 MSG_5A6DB215 (1517138453//)
 User name
-; main.c:10972 main.c:11294
+; main.c:10953 main.c:11275
 MSG_6EB56B80 (1857383296//)
 Asking %.40s for %.50s...
-; main.c:11200
+; main.c:11181
 MSG_4445C7A1 (1145423777//)
 %.50s could not be fetched: %.100s
-; main.c:11203
+; main.c:11184
 MSG_474FAF4B (1196404555//)
 the server said %ld
-; main.c:11213 video.c:270 classic/classic.c:732
+; main.c:11194 video.c:270 classic/classic.c:732
 MSG_20C6E823 (549906467//)
 Not an MPEG video Ambiance can read
-; main.c:11333 net.c:680
+; main.c:11314 net.c:680
 MSG_1422F4A4 (337835172//)
 No Jellyfin server answered on this network
-; main.c:11337 main.c:11378
+; main.c:11318 main.c:11359
 MSG_02EBAE2D (48999981//)
 Jellyfin server: %.60s
-; main.c:11341
+; main.c:11322
 MSG_63D7C7C0 (1675085760//)
 %ld Jellyfin server found
-; main.c:11341
+; main.c:11322
 MSG_0D5ECA51 (224315985//)
 %ld Jellyfin servers found
-; main.c:11350
+; main.c:11331
 MSG_127811B5 (309858741//)
 Signed in to %.60s as %.40s
-; main.c:11385
+; main.c:11366
 MSG_4287518C (1116164492//)
 No Jellyfin server answered at %.60s
-; main.c:11506
+; main.c:11487
 MSG_61C33E78 (1640185464//)
 The smooth style's files could not be loaded
-; main.c:11530
+; main.c:11511
 MSG_38B5BCC0 (951434432//)
 Smooth: on RTG screens only
-; main.c:11584
+; main.c:11565
 MSG_4B65B047 (1264955463//)
 Music library (beets)
-; main.c:11589
+; main.c:11570
 MSG_5D86BD77 (1569111415//)
 Music files (MUSIC:)
-; main.c:11596
+; main.c:11577
 MSG_47B3C622 (1202964002//)
 Music files: %.100s
-; main.c:11603
+; main.c:11584
 MSG_55DB9C3A (1440455738//)
 Music files: Settings > Folders > Music
-; main.c:11613
+; main.c:11594
 MSG_75470054 (1967587412//)
 No TCP/IP stack running: Plex needs networking
-; main.c:11619
+; main.c:11600
 MSG_05BF19DC (96410076//)
 Plex is turned off (Settings > Networking > Plex)
-; main.c:11628
+; main.c:11609
 MSG_370F28B1 (923740337//)
 Other libraries on %s
-; main.c:11633
+; main.c:11614
 MSG_5CB8F506 (1555625222//)
 Plex: %s
-; main.c:11638
+; main.c:11619
 MSG_3D6359D0 (1029921232//)
 No Plex server chosen: Settings > Networking > Plex
-; main.c:11647
+; main.c:11628
 MSG_12991ED4 (312024788//)
 Top voted
-; main.c:11648
+; main.c:11629
 MSG_59DBAEB1 (1507569329//)
 Most listened to
-; main.c:11649
+; main.c:11630
 MSG_47B6B3B8 (1203155896//)
 Trending
-; main.c:11650
+; main.c:11631
 MSG_7CA786A9 (2091353769//)
 Chiptune
-; main.c:11651
+; main.c:11632
 MSG_00D1A496 (13739158//)
 Demoscene
-; main.c:11652
+; main.c:11633
 MSG_65D70EE9 (1708592873//)
 Genres
-; main.c:11653
+; main.c:11634
 MSG_2062DC6D (543349869//)
 Countries
-; main.c:11847
+; main.c:11828
 MSG_2AA3C84C (715376716//)
 Asking plex.tv for a code...  Esc to give up
-; main.c:11851
+; main.c:11832
 MSG_19C08CA4 (432049316//)
 On a phone or computer, go to plex.tv/link, sign in to Plex if it asks, and enter this code:
-; main.c:11863
+; main.c:11844
 MSG_5E69FFD6 (1584005078//)
 Ambiance is waiting for it to be entered (the code lasts 15 minutes). Esc gives up.
-; main.c:11868
+; main.c:11849
 MSG_3DC2D1A0 (1036177824//)
 Signed in. Asking plex.tv for this account's servers...
-; main.c:11871
+; main.c:11852
 MSG_46CB6DE4 (1187737060//)
 Signed in to plex.tv as %s.
-; main.c:11874 main.c:13171 main.c:13235
+; main.c:11855 main.c:13152 main.c:13216
 MSG_7445FC0C (1950743564//)
 Server: %s
-; main.c:11878
+; main.c:11859
 MSG_091E9862 (153000034//)
 Settings > Networking > Plex > Plex server lists this account's servers beside those found on the network.
-; main.c:11882
+; main.c:11863
 MSG_33545DFE (861167102//)
 Signing in did not work: %s
-; main.c:11928
+; main.c:11909
 MSG_24FC226E (620503662//)
 No TCP/IP stack is running
-; main.c:12000 main.c:12060
+; main.c:11981 main.c:12041
 MSG_6CE44B71 (1826900849//)
 The code ran out before it was entered: try again
-; main.c:12001 net.c:234 net.c:265
+; main.c:11982 net.c:234 net.c:265
 MSG_4641030F (1178665743//)
 The server did not answer
-; main.c:12008
+; main.c:11989
 MSG_7B2696DA (2066126554//)
 plex.tv sent no code
-; main.c:12092
+; main.c:12073
 MSG_1D831D65 (495132005//)
 Signed out of plex.tv
-; main.c:12323
+; main.c:12304
 MSG_6358253C (1666721084//)
 That library is gone from the server: Music lists them again
-; main.c:12330
+; main.c:12311
 MSG_49CF76D8 (1238333144//)
 No music libraries there
-; main.c:12331
+; main.c:12312
 MSG_3EEA8333 (1055556403//)
 No photo libraries there
-; main.c:12335
+; main.c:12316
 MSG_7E13ADDC (2115218908//)
 The server wants you signed in: Settings > Networking > Jellyfin
-; main.c:12340
+; main.c:12321
 MSG_73606314 (1935696660//)
 The server wants you signed in: Settings > Networking > Plex
-; main.c:12343
+; main.c:12324
 MSG_07C4F203 (130347523//)
 Could not reach the Plex server
-; main.c:12384
+; main.c:12365
 MSG_1CFE72A3 (486437539//)
 Show the photo
-; main.c:12419
+; main.c:12400
 MSG_7BB6085B (2075527259//)
 Nothing listed
-; main.c:12420
+; main.c:12401
 MSG_4F0474B8 (1325692088//)
 No stations here that Ambiance can play
-; main.c:12513
+; main.c:12494
 MSG_1BED60DF (468541663//)
 Still being read from the server: a moment
-; main.c:12593
+; main.c:12574
 MSG_7F58E800 (2136532992//)
 Looking for Plex servers...  Esc to give up
-; main.c:12599
+; main.c:12580
 MSG_13C1CD18 (331468056//)
 Asking %.40s...  Esc to give up
-; main.c:12604
+; main.c:12585
 MSG_04730DAC (74649004//)
 Asking radio-browser.info...  Esc to give up
-; main.c:12647
+; main.c:12628
 MSG_497165DA (1232168410//)
 Plex photos: Plex is turned off (Settings > Networking > Plex)
-; main.c:12648
+; main.c:12629
 MSG_6273A841 (1651746881//)
 Plex photos: choose a server (Settings > Networking > Plex)
-; main.c:12676
+; main.c:12657
 MSG_276888E6 (661162214//)
 Plex photos on %.80s
-; main.c:12682
+; main.c:12663
 MSG_62B4E865 (1656023141//)
 Plex: %.100s
-; main.c:13123
+; main.c:13104
 MSG_2550824B (626033227//)
 Plex server chosen
-; main.c:13148
+; main.c:13129
 MSG_06F0678F (116418447//)
 Ambiance plays music from a Plex Media Server on your network: its music libraries, by artist and album, with their covers. The server makes each track an MP3 this Amiga can play: 22kHz mono for a 68020/030, 24kHz stereo for a 68040/060, more for a fast one, and its best quality when an MHI driver decodes MP3 (Settings > Sound). On a fast Amiga, or with MHI, turning off Settings > Networking > Plex > Request lower quality audio plays MP3 files as stored, and on a fast Amiga FLAC files too where flacdec.library is installed; other formats are converted either way. Settings > Networking > Plex > Plex turns it all off.
-; main.c:13159
+; main.c:13140
 MSG_4569D662 (1164564066//)
 Finding a server: Settings > Networking > Plex > Plex server asks the network (Plex's GDM); choose one and it is kept. Or set its address from the Shell: SetEnv SAVE Ambiance/PlexServer 192.168.1.10:32400
-; main.c:13163
+; main.c:13144
 MSG_26B94016 (649674774//)
 Signing in: with AmiSSL 5 installed and Settings > Networking > HTTPS on, Settings > Networking > Plex > Sign in at plex.tv shows a code to enter at plex.tv/link on a phone or computer. The account's servers are then listed with those found on the network, each with its own token. Without AmiSSL, set a server's token from the Shell: find it in Plex Web (an item's Get Info > View XML: the X-Plex-Token in the address), then SetEnv SAVE Ambiance/PlexToken <token>.
-; main.c:13173
+; main.c:13154
 MSG_6D54C528 (1834272040//)
 Token: set
-; main.c:13173
+; main.c:13154
 MSG_59B6EDB9 (1505160633//)
 Token: not set
-; main.c:13175
+; main.c:13156
 MSG_6A307F3D (1781563197//)
 plex.tv: signed in as %s
-; main.c:13178
+; main.c:13159
 MSG_2DD69A9C (769039004//)
 plex.tv: not signed in
-; main.c:13188
+; main.c:13169
 MSG_0B620CC7 (190975175//)
 MP3: decoded by the MHI driver %.40s
-; main.c:13190
+; main.c:13171
 MSG_7895CD7B (2023083387//)
 MP3: decoded by ambmpega.library, Ambiance's own
-; main.c:13191
+; main.c:13172
 MSG_59D38C2E (1507036206//)
 MP3: decoded on the ZZ9000 (its mpega.library)
-; main.c:13192
+; main.c:13173
 MSG_1133EF71 (288616305//)
 MP3: decoded by mpega.library
-; main.c:13193
+; main.c:13174
 MSG_04F04DC5 (82857413//)
 MP3: no decoder (mpega.library or MHI)
-; main.c:13196
+; main.c:13177
 MSG_6FC4AC95 (1875160213//)
 FLAC: converted to MP3 (flacdec.library is not installed)
-; main.c:13197
+; main.c:13178
 MSG_226669D7 (577137111//)
 FLAC: converted to MP3 (too slow to decode here)
-; main.c:13198
+; main.c:13179
 MSG_3521D30E (891409166//)
 FLAC: converted to MP3 (lower quality audio is on)
-; main.c:13199
+; main.c:13180
 MSG_2B51B45B (726774875//)
 FLAC: played as stored, by flacdec.library
-; main.c:13200
+; main.c:13181
 MSG_586857BF (1483233215//)
 Sound: AHI, 16-bit
-; main.c:13200
+; main.c:13181
 MSG_2350DA18 (592501272//)
 Sound: Paula, 14-bit
-; main.c:13201
+; main.c:13182
 MSG_0F2AADBB (254455227//)
 Sound: Paula, 8-bit
-; main.c:13215
+; main.c:13196
 MSG_1CED39E2 (485308898//)
 Ambiance plays music, shows photos and plays films from a Jellyfin server on your network (jellyfin.org: free software). Its music libraries are listed by artist and album with their covers, and the server makes each track an MP3 this Amiga can play, as for Plex. Its photos are made the size of the screen by the server. Its films are made MPEG for this Amiga: MPEG-1 320 pixels wide for the CPU to decode, or MPEG-2 up to 720 x 576 when the ZZ9000 decodes (Settings > Networking > Jellyfin > Picture size). Films stream from the server as they play: nothing is kept on this Amiga.
-; main.c:13224
+; main.c:13205
 MSG_35680109 (896008457//)
 Ambiance is developed mainly with AI (Claude, by Anthropic), guided and tested by its author. It is not an official Jellyfin client.
-; main.c:13227
+; main.c:13208
 MSG_2C5335A3 (743650723//)
 Finding a server: Settings > Networking > Jellyfin > Look for servers on this network, or Type a server's address (as 192.168.1.10:8096).
-; main.c:13230
+; main.c:13211
 MSG_1AAD218A (447553930//)
 Signing in: Settings > Networking > Jellyfin > Sign in asks for a Jellyfin user's name and password. The password is sent once and not kept; the server's token for this Amiga is kept, until Sign out. A user of its own for the Amiga, in the server's Dashboard > Users, is a good idea.
-; main.c:13238
+; main.c:13219
 MSG_2CC929F0 (751380976//)
 Signed in as %s
-; main.c:13267
+; main.c:13248
 MSG_5353700C (1397977100//)
 Format:   %s
-; main.c:13271
+; main.c:13252
 MSG_4B7B9DA5 (1266392485//)
 Country:  %s
-; main.c:13275
+; main.c:13256
 MSG_1399F81C (328857628//)
 Votes:    %s
-; main.c:13279
+; main.c:13260
 MSG_55E8E50A (1441326346//)
 Tags:     %s
-; main.c:13284
+; main.c:13265
 MSG_64C287CF (1690470351//)
 Homepage: %s
-; main.c:13288
+; main.c:13269
 MSG_5A5309D7 (1515391447//)
 Stream:   %s
-; main.c:13291
+; main.c:13272
 MSG_18A292C0 (413307584//)
 Fire on the station in its list plays it.
-; main.c:13300
+; main.c:13281
 MSG_5143C289 (1363395209//)
 A folder of MP3 or FLAC files
-; main.c:13301
+; main.c:13282
 MSG_19FEBB54 (436124500//)
 A folder of modules
-; main.c:13301
+; main.c:13282
 MSG_20B552D8 (548754136//)
 A folder of pictures
-; main.c:13301
+; main.c:13282
 MSG_1B002318 (452993816//)
 A folder of animations
-; main.c:13302
+; main.c:13283
 MSG_5B08757B (1527281019//)
 Folder added: its music is under Music
-; main.c:13303
+; main.c:13284
 MSG_182BFE5D (405536349//)
 Folder added: its modules are under Mods
-; main.c:13304
+; main.c:13285
 MSG_082FF2F7 (137360119//)
 Folder added: its pictures are under Pictures
-; main.c:13305
+; main.c:13286
 MSG_1C78BE4C (477675084//)
 Folder added: its animations are under Videos
-; main.c:13312
+; main.c:13293
 MSG_0242E102 (37937410//)
 Eight folders at most: take one out first
-; main.c:13324
+; main.c:13305
 MSG_1DC3AA14 (499362324//)
 Add
-; main.c:13339 main.c:13393
+; main.c:13320 main.c:13374
 MSG_2B8275A5 (729970085//)
 That folder could not be found
-; main.c:13350
+; main.c:13331
 MSG_692E7242 (1764651586//)
 That folder is there already
-; main.c:13379
+; main.c:13360
 MSG_39287765 (958953317//)
 iGame's drawer (with its gameslist.csv)
-; main.c:13380
+; main.c:13361
 MSG_3A1C5C94 (974937236//)
 Use
-; main.c:13401
+; main.c:13382
 MSG_0DDD9572 (232625522//)
 No gameslist.csv there: choose iGame's own drawer, after a scan in iGame
-; main.c:13416
+; main.c:13397
 MSG_2C2767AF (740779951//)
 Style: Smooth needs an RTG screen
-; main.c:13418
+; main.c:13399
 MSG_14386364 (339239780//)
 This Amiga plays Plex's lower quality: the files as stored are too much
-; main.c:13420
+; main.c:13401
 MSG_5CBCDB5D (1555880797//)
 That interface is not up
-; main.c:13424
+; main.c:13405
 MSG_646AFCF3 (1684733171//)
 MHI is not installed (its drivers in LIBS:MHI)
-; main.c:13428
+; main.c:13409
 MSG_104981CE (273252814//)
 ambmpega.library is not in Ambiance's Libs
-; main.c:13432
+; main.c:13413
 MSG_4F8DA1CF (1334682063//)
 Paula's low-pass filter: not with AHI, which has its own settings
-; main.c:13586
+; main.c:13567
 MSG_7AE98FE6 (2062127078//)
 Station lists opened from now on
-; main.c:13592
+; main.c:13573
 MSG_5AA18328 (1520534312//)
 The next station or track started
-; main.c:13600
+; main.c:13581
 MSG_415E54B9 (1096701113//)
 None of the servers answered: Automatic kept
-; main.c:13631
+; main.c:13612
 MSG_7800A723 (2013308707//)
 MP3 decoded by MHI: radio, Plex (at its best quality) and files
-; main.c:13632
+; main.c:13613
 MSG_0AFE96F7 (184456951//)
 MP3 decoded here by ambmpega.library, Ambiance's own
-; main.c:13633
+; main.c:13614
 MSG_605E617D (1616798077//)
 MP3 decoded here by mpega.library
-; main.c:13644
+; main.c:13625
 MSG_3990C163 (965788003//)
 MP3 at high quality, at the rate this Amiga can decode it
-; main.c:13645
+; main.c:13626
 MSG_74E84AE4 (1961380580//)
 MP3 at medium quality: about a tenth less work, 70 dB
-; main.c:13646
+; main.c:13627
 MSG_44A547DD (1151682525//)
 MP3 quality by this Amiga's speed, measured at the first MP3 each run
-; main.c:13653
+; main.c:13634
 MSG_3ED32F8A (1054027658//)
 Low-pass filter on: softer treble, the power LED bright
-; main.c:13654
+; main.c:13635
 MSG_27CFF683 (667940483//)
 Low-pass filter off: brighter sound, the power LED dimmed
-; main.c:13669
+; main.c:13650
 MSG_16520F8E (374476686//)
 MP3 still plays through the MHI driver: this is for FLAC, WAV and videos' sound
-; main.c:13671
+; main.c:13652
 MSG_30D664DF (819356895//)
 AHI: radio, Plex, music files, modules modplug mixes (others: Paula)
-; main.c:13672
+; main.c:13653
 MSG_0CCDB457 (214807639//)
 Paula at 14 bits: radio, Plex, music files, modules modplug mixes
-; main.c:13673
+; main.c:13654
 MSG_4975E21A (1232462362//)
 Paula plays everything
-; main.c:13688
+; main.c:13669
 MSG_0EE3FD77 (249822583//)
 %s used when it is assigned
-; main.c:13688
+; main.c:13669
 MSG_26D6BADA (651606746//)
 %s left out
-; main.c:13701
+; main.c:13682
 MSG_512EE424 (1362027556//)
 Games no longer offers WHDLoad: Settings > Folders > WHDLoad still does
-; main.c:13715 main.c:13730
+; main.c:13696 main.c:13711
 MSG_12706454 (309355604//)
 iGame was not found: choose its drawer
-; main.c:13734
+; main.c:13715
 MSG_00B8A52C (12100908//)
 No iGame list: Games and Demos show AGS's alone
-; main.c:13745
+; main.c:13726
 MSG_719F5F36 (1906270006//)
 Fire again to take this folder out (its files stay)
-; main.c:13754
+; main.c:13735
 MSG_4A2FC46E (1244644462//)
 Folder taken out
-; main.c:14381
+; main.c:14362
 MSG_3BD64F13 (1003900691//)
 Press Esc again to quit Ambiance
-; main.c:14664 layouts/horizon.c:1937 layouts/showcase.c:1425
+; main.c:14645 layouts/horizon.c:1937 layouts/showcase.c:1425
 MSG_6FC2F840 (1875048512//)
 Nothing is playing
-; main.c:14672
+; main.c:14653
 MSG_116D42F2 (292373234//)
 Starting the plug-in (Esc in it to come back)
-; main.c:14678
+; main.c:14659
 MSG_0D724DE5 (225594853//)
 Flow needs a graphics card's screen (15 to 32-bit)
-; main.c:14679
+; main.c:14660
 MSG_4B362E27 (1261841959//)
 Flow: this player does not say what it plays
-; main.c:14950
+; main.c:14931
 MSG_65839537 (1703122231//)
 Flow could not be shown here
-; main.c:15342 main.c:15348
+; main.c:15323 main.c:15329
 MSG_018386B3 (25396915//)
 Ambiance needs Kickstart 3.0 or newer.\n
-; main.c:15495
+; main.c:15476
 MSG_10DE8133 (283017523//)
 Ambiance could not open its screen.\n
-; main.c:15557
+; main.c:15538
 MSG_3D0CDD4E (1024253262//)
 Saved screen mode not available here: using Automatic
-; main.c:16256 main.c:18398
+; main.c:16237 main.c:18379
 MSG_7B47B1F3 (2068296179//)
 Classic
-; main.c:16602
+; main.c:16583
 MSG_2889B573 (680113523//)
 Searching...
-; main.c:16768
+; main.c:16749
 MSG_16C4FA7D (382007933//)
 Tracks
-; main.c:16802
+; main.c:16783
 MSG_1C27EB60 (472378208//)
 Genre
-; main.c:16804
+; main.c:16785
 MSG_6264551E (1650742558//)
 Mood
-; main.c:16806
+; main.c:16787
 MSG_2B675A1E (728193566//)
 Born
-; main.c:16806
+; main.c:16787
 MSG_6FA7EBE6 (1873275878//)
 Formed
-; main.c:16807
+; main.c:16788
 MSG_418D3F0F (1099775759//)
 Died
-; main.c:16807
+; main.c:16788
 MSG_15974E49 (362237513//)
 Disbanded
-; main.c:16979
+; main.c:16960
 MSG_0A1997CB (169449419//)
 paused
-; main.c:16979
+; main.c:16960
 MSG_6EE2F34E (1860367182//)
 stopped
-; main.c:17151 main.c:17153
+; main.c:17132 main.c:17134
 MSG_0AD50EDE (181735134//)
 recent
-; main.c:17158
+; main.c:17139
 MSG_75AFE364 (1974461284//)
 All
-; main.c:17778
+; main.c:17759
 MSG_14BD5320 (347951904//)
 The layout could not be opened: the classic one is used
-; main.c:18417
+; main.c:18398
 MSG_03105558 (51402072//)
 An older version of a layout is still in memory: restart the Amiga to see the new one.
-; main.c:18452
+; main.c:18433
 MSG_1676F56A (376894826//)
 Layouts need a graphics card's 15 to 32-bit screen
 ; mixplay.c:329
@@ -2355,25 +2346,25 @@ Not enough memory to play a station
 ; stream.c:6608
 MSG_2ADCBED0 (719109840//)
 Could not start the background playback process
-; unarc.c:77
+; unarc.c:81
 MSG_1A9D11B3 (446501299//)
 xadmaster.library could not be opened
-; unarc.c:87
+; unarc.c:91
 MSG_7A620C10 (2053245968//)
 The archive could not be read (%.60s)
-; unarc.c:110
+; unarc.c:116
 MSG_7A3F22E2 (2050958050//)
 %.40s could not be unpacked (%.60s)
-; unarc.c:141
+; unarc.c:147
 MSG_7B4E1B7C (2068716412//)
 NIL: could not be opened
-; unarc.c:154
+; unarc.c:160
 MSG_0DC59A91 (231053969//)
 LhA could not unpack it (it returned %ld)
-; unarc.c:169
+; unarc.c:175
 MSG_49AE7BAE (1236171694//)
 LhA unpacks only .lha archives: install xadmaster.library
-; unarc.c:170
+; unarc.c:176
 MSG_1AE736A8 (451360424//)
 Nothing here unpacks archives: install xadmaster.library (Aminet util/arc/xadmaster000.lha)
 ; video.c:239
