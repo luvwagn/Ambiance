@@ -18,6 +18,7 @@
 #include "dvdiso.h"
 #include "igame.h"
 #include "unarc.h"
+#include "update.h"
 #include "whdinst.h"
 #include "lhost.h"
 #include "lkit.h"
@@ -126,6 +127,7 @@ enum { ACT_SCREENMODES = 1, ACT_SYSINFO, ACT_CREDITS, ACT_DEBUG, ACT_STYLES,
        ACT_FULLVISHELP, ACT_DEPTHS, ACT_DEPTH16, ACT_DEPTH32,
        ACT_JFSET, ACT_JFON, ACT_JFFIND, ACT_JFADDR, ACT_JFSIGNIN, ACT_JFOUT, ACT_GOJF,
        ACT_JFVSIZE, ACT_JFSRV0, ACT_JFSRV_END = ACT_JFSRV0 + 7, ACT_JFHELP, ACT_ENTRY,  /* Jellyfin (jellyfin.c) */
+       ACT_UPDPAGE, ACT_UPDWEEKLY, ACT_UPDNOW, ACT_UPDGO, ACT_UPDINSTALL,  /* Settings > General > Updates */
        ACT_COUNT,
        /* + SM_*: well past the rest (at 16 it had come to share numbers with
         * Now playing, HTTPS and the Plex rows, as actions were added; moved
@@ -2384,14 +2386,14 @@ static void sel_off_heading(struct Page *p, LONG d)
 
 enum { SETP_ROOT = 1, SETP_GENERAL, SETP_SCREEN, SETP_SOUND, SETP_NET, SETP_PLEX, SETP_NIC,
        SETP_RADIO, SETP_RKBPS, SETP_BUF, SETP_RSRV, SETP_FOLDSET, SETP_LANG, SETP_FOLDERS,
-       SETP_VIDEO, SETP_IGAME, SETP_WHD, SETP_FONTS, SETP_FULLVIS, SETP_JF };
+       SETP_VIDEO, SETP_IGAME, SETP_WHD, SETP_FONTS, SETP_FULLVIS, SETP_JF, SETP_UPD };
 /* Each Settings page's title, by SETP_* (made again in another language) */
 static const char *const setp_titles[] = { NULL, N_("Settings"), N_("General"), N_("Display"),
     N_("Sound"), N_("Networking"), N_("Plex"), N_("Network interface"), N_("Radio"),
     N_("Highest station bitrate"), N_("Stream buffer"), N_("Station list server"),
     N_("Folders"), N_("Language"), N_("Folders"),      /* SETP_FOLDSET: titled by its kind */
     N_("Video"), N_("iGame"), N_("WHDLoad"), N_("Fonts"),
-    N_("Full screen visual"), "Jellyfin" };
+    N_("Full screen visual"), "Jellyfin", N_("Updates") };
 static void build_lang_settings(struct Page *p);
 static void build_radio_settings(struct Page *p);
 static void build_rkbps_settings(struct Page *p);
@@ -2401,6 +2403,8 @@ static void build_general_settings(struct Page *p);
 static void build_net_settings(struct Page *p);
 static void build_nic_settings(struct Page *p);
 static void build_jf_settings(struct Page *p);
+static void build_update_page(struct Page *p);
+static void upd_general_tag(char *out);
 
 /* ---- the language: the Workbench's (Locale prefs), English, or one
  * whose catalog is in PROGDIR:Catalogs (lang.c) */
@@ -2653,6 +2657,11 @@ static void build_general_settings(struct Page *p)
         it->flags |= ITEM_DISABLED;
     action_item(p, _("Debug (CPU, memory, log)"), "", ACT_DEBUG,
                 debug_on ? MARK_CHECK_ON : MARK_CHECK_OFF);
+    {
+        char ut[64];
+        upd_general_tag(ut);
+        action_item(p, _("Updates"), ut, ACT_UPDPAGE, MARK_ARROW);
+    }
 }
 
 /* The interface in use (the stack's list asked again): its name and
@@ -3263,6 +3272,536 @@ static void whd_done(struct NetJob *j)
     plex_settings_again(FALSE);             /* its page: installed, or the button again */
 }
 
+/* ------------------------------------------------------------ updates
+ * Settings > General > Updates. A check asks GitHub's release API for the
+ * newest release (with HTTPS: Settings > Networking), else Aminet's readme
+ * (plain HTTP), and compares its number with this one's: once a week as
+ * Ambiance starts if that is ticked (off to begin with), or Check now. A
+ * newer one can be downloaded into T:, unpacked (unarc.c) and installed:
+ * Ambiance quits and its Installer script starts (the usual questions,
+ * where it goes already chosen: Ambiance/InstallWhere, which the script
+ * reads). Nothing about the Amiga is sent beyond the request itself. */
+#define UPD_VAR      "Ambiance/UpdateCheck"    /* "weekly": at start, once a week */
+#define UPD_LAST_VAR "Ambiance/UpdateLast"     /* the day (DateStamp's) last checked */
+#define UPD_TOLD_VAR "Ambiance/UpdateTold"     /* the newer version said in the footer */
+#define UPD_TRIED_VAR "Ambiance/UpdateTried"   /* the day the weekly check last tried */
+#define UPD_WHERE_VAR "Ambiance/InstallWhere"  /* for Install-Ambiance: where it is now */
+#define UPD_ARCHIVE  "T:Ambiance-update.lha"
+#define UPD_DIR      "T:Ambiance-update"
+#define UPD_SCRIPT   "T:Ambiance-update.script"
+#define UPD_AFTER_S  20                        /* the weekly check: so long after starting */
+
+enum { UPDK_GITHUB = 1, UPDK_AMINET, UPDK_GET };
+static void open_settings_page(const char *title, void (*build)(struct Page *));
+static struct {
+    struct NetJob *job;         /* a check or the download out, NULL none */
+    UBYTE kind;                 /* UPDK_* of the job */
+    BOOL loud;                  /* Check now: whatever comes, said */
+    BOOL checked;               /* answered this run (info or why) */
+    BOOL ready;                 /* downloaded and unpacked: the installer waits */
+    BOOL quit_install;          /* quitting to install */
+    BOOL auto_done;             /* the weekly check thought of, this run */
+    UWORD secs;                 /* seconds since starting (the weekly check waits) */
+    const char *from;           /* "GitHub", "Aminet" */
+    char why[120];              /* the last check's failure, "" none */
+    char installer[40];         /* the Installer found */
+    ULONG shown;                /* download bytes last said */
+    struct UpdInfo info;        /* what the check found */
+    char test[16];              /* Debug's TestUpdate: "check", "aminet", "get", "dry" */
+} upd;
+
+static BOOL upd_weekly(void)
+{
+    char v[12];
+    return GetVar((CONST_STRPTR)UPD_VAR, (STRPTR)v, sizeof(v), GVF_GLOBAL_ONLY) > 0 &&
+           !amb_stricmp(v, "weekly");
+}
+
+static LONG upd_today(void)
+{
+    struct DateStamp ds;
+    DateStamp(&ds);
+    return ds.ds_Days;
+}
+
+/* A day kept in var (-1 none). */
+static LONG upd_day(const char *var)
+{
+    char v[16];
+    if (GetVar((CONST_STRPTR)var, (STRPTR)v, sizeof(v), GVF_GLOBAL_ONLY) <= 0)
+        return -1;
+    return amb_num(v);
+}
+
+/* The day last checked (-1 never). */
+static LONG upd_last(void)
+{
+    return upd_day(UPD_LAST_VAR);
+}
+
+/* A network to ask over, for the weekly check: a TCP/IP stack running
+ * (bsdsocket.library opens) with an interface that has an address. A
+ * stack whose library is there but not started (Roadshow with nothing
+ * configured, an interface offline) has none: nothing is tried. A stack
+ * that lists no interfaces at all (-1) is given the benefit of the doubt. */
+static BOOL upd_net_up(void)
+{
+    struct NetIf f[8];
+    ULONG use = 0;
+    int i, n;
+    if (!caps.net)
+        return FALSE;
+    n = net_interfaces(f, 8, "", &use);
+    if (n < 0)
+        return TRUE;
+    for (i = 0; i < n; i++)
+        if (f[i].ip)
+            return TRUE;
+    return FALSE;
+}
+
+/* A newer release found. */
+static BOOL upd_newer(void)
+{
+    return upd.info.version[0] && upd_vercmp(upd.info.version, AMB_VERSION) > 0;
+}
+
+/* The Installer: where the Workbench keeps it. */
+static BOOL upd_find_installer(void)
+{
+    static const char *const at[] = { "SYS:Utilities/Installer", "SYS:System/Installer",
+                                      "C:Installer", "SYS:Tools/Installer" };
+    int i;
+    struct Process *me = (struct Process *)FindTask(NULL);
+    APTR oldwin = me->pr_WindowPtr;
+    me->pr_WindowPtr = (APTR)-1;
+    upd.installer[0] = 0;
+    for (i = 0; i < 4 && !upd.installer[0]; i++) {
+        BPTR l = Lock((CONST_STRPTR)at[i], ACCESS_READ);
+        if (l) {
+            UnLock(l);
+            amb_strlcpy(upd.installer, at[i], sizeof(upd.installer));
+        }
+    }
+    me->pr_WindowPtr = oldwin;
+    return upd.installer[0] != 0;
+}
+
+/* Settings > General's row: its tag. */
+static void upd_general_tag(char *out)
+{
+    if (upd_newer())
+        sprintf(out, _("%s is out"), upd.info.version);
+    else
+        strcpy(out, upd_weekly() ? _("Once a week") : _("Off"));
+}
+
+static void upd_submit(UBYTE kind)
+{
+    struct NetJob *j;
+    if (!net_start() || !(j = AllocVec(sizeof(*j), MEMF_ANY | MEMF_CLEAR))) {
+        set_msg(_("Not enough memory"));
+        return;
+    }
+    if (kind == UPDK_GITHUB) {
+        amb_strlcpy(j->host, UPD_API_HOST, sizeof(j->host));
+        amb_strlcpy(j->path, UPD_API_PATH, sizeof(j->path));
+        j->tls = 1;
+        /* (GitHub's API wants a User-Agent: net.c sends Ambiance's; JSON
+         * is its answer to Accept: * / *) */
+        upd.from = "GitHub";
+    } else {
+        amb_strlcpy(j->host, UPD_AMINET_HOST, sizeof(j->host));
+        amb_strlcpy(j->path, UPD_AMINET_README, sizeof(j->path));
+        upd.from = "Aminet";
+    }
+    j->wait_s = 20;
+    upd.job = j;
+    upd.kind = kind;
+    amb_log("update: asking", kind == UPDK_GITHUB ? "https://" UPD_API_HOST UPD_API_PATH
+                                                  : "http://" UPD_AMINET_HOST UPD_AMINET_README);
+    net_submit(j);
+}
+
+/* A check: GitHub's with HTTPS, else Aminet's. loud: Check now. */
+static void upd_check(BOOL loud)
+{
+    if (upd.job)
+        return;
+    if (!caps.net) {
+        if (loud)
+            set_msg(_("The network is not up"));
+        return;
+    }
+    upd.loud = loud;
+    upd.why[0] = 0;
+    upd_submit(https_ok() && !strstr(upd.test, "aminet") ? UPDK_GITHUB : UPDK_AMINET);
+    if (loud) {
+        set_msg(_("Checking for updates..."));
+        plex_settings_again(FALSE);
+    }
+}
+
+/* The download: the release archive into T:. */
+static void upd_get(void)
+{
+    struct NetJob *j;
+    int tls, port;
+    char host[80], path[400];
+    if (upd.job || !upd_newer())
+        return;
+    if (!caps.net) {
+        set_msg(_("The network is not up"));
+        return;
+    }
+    if (unarc_how() == UNARC_NONE) {
+        set_msg(_("Unpacking needs xadmaster.library or C:LhA"));
+        return;
+    }
+    if (!upd.info.url[0] ||
+        !upd_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path)) ||
+        (tls && !https_ok())) {
+        amb_strlcpy(upd.info.url, UPD_AMINET_LHA, sizeof(upd.info.url));
+        upd_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path));
+    }
+    if (!net_start() || !(j = AllocVec(sizeof(*j), MEMF_ANY | MEMF_CLEAR))) {
+        set_msg(_("Not enough memory"));
+        return;
+    }
+    DeleteFile((CONST_STRPTR)UPD_ARCHIVE);
+    amb_strlcpy(j->host, host, sizeof(j->host));
+    amb_strlcpy(j->path, path, sizeof(j->path));
+    j->port = (UWORD)port;
+    j->tls = (UBYTE)tls;
+    amb_strlcpy(j->file, UPD_ARCHIVE, sizeof(j->file));
+    j->wait_s = 30;
+    upd.job = j;
+    upd.kind = UPDK_GET;
+    upd.shown = ~0UL;
+    upd.ready = FALSE;
+    amb_log("update: fetching", upd.info.url);
+    net_submit(j);
+    {
+        char m[80];
+        sprintf(m, _("Downloading Ambiance %s..."), upd.info.version);
+        set_msg(m);
+    }
+    plex_settings_again(FALSE);
+}
+
+/* Where this Ambiance is: its drawer's parent ("Work:" for Work:Ambiance),
+ * Install-Ambiance's own choice made again. FALSE: not known. */
+static BOOL upd_where(char *out, LONG max)
+{
+    BPTR d = GetProgramDir(), par;
+    BOOL ok = FALSE;
+    if (!d || !(par = ParentDir(d)))
+        return FALSE;
+    ok = NameFromLock(par, (STRPTR)out, max) != 0;
+    UnLock(par);
+    return ok;
+}
+
+/* The archive unpacked: its Install-Ambiance there, and the script that
+ * will run it once Ambiance has quit. */
+static BOOL upd_unpack(char *why, LONG wmax)
+{
+    char s[400], where[200];
+    BPTR f, l;
+    if (!unarc_extract(UPD_ARCHIVE, UPD_DIR, why, wmax))
+        return FALSE;
+    if (!(l = Lock((CONST_STRPTR)UPD_DIR "/Install-Ambiance", ACCESS_READ))) {
+        amb_strlcpy(why, _("the archive has no Install-Ambiance"), wmax);
+        return FALSE;
+    }
+    UnLock(l);
+    if (!upd_find_installer()) {
+        amb_strlcpy(why, _("Installer was not found"), wmax);
+        return FALSE;
+    }
+    if (!(f = Open((CONST_STRPTR)UPD_SCRIPT, MODE_NEWFILE))) {
+        amb_strlcpy(why, _("T: could not be written"), wmax);
+        return FALSE;
+    }
+    /* (MINUSER AVERAGE, as its icon has it: Novice would answer the
+     * questions itself; the Installer's stack, not the Shell's 4 KB) */
+    sprintf(s, "Stack 20000\nCD \"" UPD_DIR "\"\n%s\"%s\" Install-Ambiance APPNAME Ambiance "
+               "MINUSER AVERAGE\nCD T:\nDelete >NIL: \"" UPD_DIR "\" \"" UPD_ARCHIVE "\" ALL QUIET\n",
+            strstr(upd.test, "dry") ? "Echo >T:Ambiance-update-dry.txt " : "", upd.installer);
+    Write(f, s, (LONG)strlen(s));
+    Close(f);
+    if (upd_where(where, sizeof(where)))
+        SetVar((CONST_STRPTR)UPD_WHERE_VAR, (CONST_STRPTR)where, -1, GVF_GLOBAL_ONLY);
+    return TRUE;
+}
+
+/* A job of the update's come back: TRUE it was one. */
+static BOOL upd_done(struct NetJob *j)
+{
+    char m[200], why[120];
+    BOOL ok = FALSE;
+    if (!j || j != upd.job)
+        return FALSE;
+    upd.job = NULL;
+    if (upd.kind == UPDK_GET) {
+        if (!j->body || j->err[0]) {
+            sprintf(m, _("The update could not be downloaded: %.100s"),
+                    j->err[0] ? j->err : _("no answer"));
+            amb_log("update", m);
+            set_msg(m);
+        } else {
+            sprintf(m, "%lu bytes from %.60s in %lu ms", (unsigned long)j->got, j->server,
+                    (unsigned long)j->ms);
+            amb_log("update: downloaded", m);
+            busy_begin();
+            set_msg(_("Unpacking..."));
+            ok = upd_unpack(why, sizeof(why));
+            busy_end(TRUE);
+            if (ok) {
+                upd.ready = TRUE;
+                sprintf(m, _("Ambiance %s is ready to install"), upd.info.version);
+                if (strstr(upd.test, "dry")) {
+                    upd.quit_install = TRUE;    /* (TestUpdate dry: quit, the script's Installer
+                                                 * line an Echo into T:) */
+                    running = FALSE;
+                }
+            } else {
+                sprintf(m, _("The update was not unpacked: %.100s"), why);
+            }
+            amb_log("update", m);
+            set_msg(m);
+        }
+    } else {
+        struct UpdInfo u;
+        BOOL got = j->body && !j->err[0] &&
+                   (upd.kind == UPDK_GITHUB ? upd_from_github((const char *)j->body, &u)
+                                            : upd_from_aminet((const char *)j->body, &u));
+        if (!got && upd.kind == UPDK_GITHUB) {
+            /* GitHub not answering as it should: Aminet's readme then */
+            sprintf(m, "GitHub: %.100s", j->err[0] ? j->err : "no release read");
+            amb_log("update", m);
+            if (j->body)
+                FreeVec(j->body);
+            FreeVec(j);
+            upd_submit(UPDK_AMINET);
+            return TRUE;
+        }
+        upd.checked = TRUE;
+        if (got) {
+            upd.info = u;
+            upd.why[0] = 0;
+            sprintf(m, "%.20s: %.30s (%.12s), this is %.40s", upd.from, u.version,
+                    u.date[0] ? u.date : "-", AMB_VERSION);
+            amb_log("update: newest", m);
+            sprintf(m, "%ld", (long)upd_today());
+            save_setting(UPD_LAST_VAR, m);
+            if (upd_newer()) {
+                char told[32];
+                /* the weekly check says each new version once; Check now always */
+                if (upd.loud || GetVar((CONST_STRPTR)UPD_TOLD_VAR, (STRPTR)told, sizeof(told),
+                                       GVF_GLOBAL_ONLY) <= 0 || strcmp(told, u.version)) {
+                    sprintf(m, _("Ambiance %s is out: Settings > General > Updates"), u.version);
+                    set_msg(m);
+                    save_setting(UPD_TOLD_VAR, u.version);
+                }
+            } else if (upd.loud) {
+                set_msg(upd.kind == UPDK_AMINET && upd_vercmp(u.version, AMB_VERSION) < 0
+                            ? _("Aminet has no newer Ambiance") : _("Ambiance is up to date"));
+            }
+            if (upd_newer() && (strstr(upd.test, "get") || strstr(upd.test, "dry"))) {
+                if (j->body)
+                    FreeVec(j->body);
+                FreeVec(j);
+                upd_get();                  /* (TestUpdate: on to the download) */
+                plex_settings_again(FALSE);
+                return TRUE;
+            }
+        } else {
+            sprintf(upd.why, "%.100s", j->err[0] ? j->err : _("no answer"));
+            amb_log("update: not checked", upd.why);
+            if (upd.loud) {
+                sprintf(m, _("Could not check: %.100s"), upd.why);
+                set_msg(m);
+            }
+        }
+    }
+    if (j->body)
+        FreeVec(j->body);
+    FreeVec(j);
+    plex_settings_again(FALSE);
+    return TRUE;
+}
+
+/* Once a second: the weekly check when it is due, a download's bytes. */
+static void upd_tick(void)
+{
+    if (!upd.secs) {
+        DeleteVar((CONST_STRPTR)UPD_WHERE_VAR, GVF_GLOBAL_ONLY);   /* (an install's, done) */
+        if (amb_log_path() &&
+            GetVar((CONST_STRPTR)"Ambiance/TestUpdate", (STRPTR)upd.test, sizeof(upd.test),
+                   GVF_GLOBAL_ONLY) > 0) {
+            DeleteVar((CONST_STRPTR)"Ambiance/TestUpdate", GVF_GLOBAL_ONLY);
+            amb_log("test: TestUpdate", upd.test);
+            upd.auto_done = TRUE;
+            upd.secs = 1;
+            upd_check(TRUE);                /* (Debug: a check now, maybe on) */
+        }
+    }
+    if (upd.secs < 0xffff)
+        upd.secs++;
+    if (!upd.auto_done && upd.secs >= UPD_AFTER_S) {
+        /* the weekly check: ticked, a week since the last answer, a day
+         * since the last try (a network down, a server not answering: not
+         * tried again at every start), a network up to ask over */
+        LONG last, tried, today = upd_today();
+        upd.auto_done = TRUE;
+        last = upd_last();
+        tried = upd_day(UPD_TRIED_VAR);
+        if (upd_weekly() && (last < 0 || today - last >= 7 || last > today) &&
+            (tried < 0 || tried != today)) {
+            char d[16];
+            sprintf(d, "%ld", (long)today);
+            save_setting(UPD_TRIED_VAR, d);
+            if (upd_net_up())
+                upd_check(FALSE);
+            else
+                amb_log("update", "weekly check: no network up, not tried");
+        }
+    }
+    if (upd.job && upd.kind == UPDK_GET && upd.job->got != upd.shown) {
+        char m[80];
+        upd.shown = upd.job->got;
+        if (upd.job->size)
+            sprintf(m, _("Downloading Ambiance: %lu of %lu KB"), (unsigned long)(upd.shown >> 10),
+                    (unsigned long)(upd.job->size >> 10));
+        else
+            sprintf(m, _("Downloading Ambiance: %lu KB"), (unsigned long)(upd.shown >> 10));
+        set_msg(m);
+    }
+}
+
+static void build_update_page(struct Page *p)
+{
+    char line[200], t[64];
+    LONG last = upd_last();
+    p->setp = SETP_UPD;
+    sprintf(line, _("This is Ambiance %s (%s)"), AMB_VERSION, AMB_DATE);
+    heading_item(p, line);
+    action_item(p, _("Check once a week"), _("as Ambiance starts"), ACT_UPDWEEKLY,
+                upd_weekly() ? MARK_CHECK_ON : MARK_CHECK_OFF);
+    if (!caps.net) {
+        heading_item(p, _("The network is not up."));
+    } else if (upd.job && upd.kind != UPDK_GET) {
+        heading_item(p, _("Checking..."));
+    } else {
+        action_item(p, _("Check now"), https_ok() ? "GitHub" : "Aminet", ACT_UPDNOW, MARK_NONE);
+    }
+    if (upd.checked && upd.why[0]) {
+        sprintf(line, _("Could not check: %.100s"), upd.why);
+        heading_item(p, line);
+    } else if (upd.checked && !upd_newer() && upd.from && !strcmp(upd.from, "Aminet") &&
+               upd_vercmp(upd.info.version, AMB_VERSION) < 0) {
+        /* (Aminet's copy behind this one: its newest not yet moved there) */
+        sprintf(line, _("Aminet has %s (it can lag behind GitHub)"), upd.info.version);
+        heading_item(p, line);
+    } else if (upd.checked && !upd_newer()) {
+        heading_item(p, _("This is the newest release"));
+    } else if (!upd.checked && last >= 0) {
+        LONG ago = upd_today() - last;
+        if (ago <= 0)
+            strcpy(t, _("today"));
+        else
+            sprintf(t, ago == 1 ? _("%ld day ago") : _("%ld days ago"), (long)ago);
+        sprintf(line, _("Last checked: %s"), t);
+        heading_item(p, line);
+    }
+    if (upd_newer()) {
+        sprintf(line, _("Ambiance %s is out"), upd.info.version);
+        if (upd.info.date[0]) {
+            strcat(line, " (");
+            strcat(line, upd.info.date);
+            strcat(line, ")");
+        }
+        heading_item(p, line);
+        if (upd.job && upd.kind == UPDK_GET) {
+            if (upd.job->size)
+                sprintf(line, _("Downloading: %lu of %lu KB"), (unsigned long)(upd.job->got >> 10),
+                        (unsigned long)(upd.job->size >> 10));
+            else
+                sprintf(line, _("Downloading: %lu KB"), (unsigned long)(upd.job->got >> 10));
+            heading_item(p, line);
+        } else if (upd.ready) {
+            action_item(p, _("Quit and install"), upd.info.version, ACT_UPDINSTALL, MARK_NONE);
+            head_para(p, _("Ambiance quits and its installer starts, asking its usual questions "
+                           "with this Ambiance's drawer already chosen. Settings are kept."));
+        } else if (caps.net && unarc_how() != UNARC_NONE) {
+            sprintf(line, _("Download and install %s"), upd.info.version);
+            action_item(p, line, upd.from ? upd.from : "", ACT_UPDGO, MARK_NONE);
+        } else if (unarc_how() == UNARC_NONE) {
+            head_para(p, _("Unpacking it needs xadmaster.library (Aminet: util/arc/xadmaster000.lha) "
+                           "or LhA in C: (Aminet: util/arc/lha.run). Neither is installed."));
+        }
+        if (upd.info.notes[0]) {
+            heading_item(p, _("What's new"));
+            head_para(p, upd.info.notes);
+        }
+    }
+    head_para(p, _("A check asks GitHub (with HTTPS) or Aminet for the newest release's number. "
+                   "Nothing about this Amiga is sent."));
+}
+
+static void upd_action(UBYTE act)
+{
+    switch (act) {
+    case ACT_UPDPAGE:
+        open_settings_page(_("Updates"), build_update_page);
+        break;
+    case ACT_UPDWEEKLY:
+        save_setting(UPD_VAR, upd_weekly() ? "off" : "weekly");
+        set_msg(upd_weekly() ? _("Ambiance checks for updates once a week")
+                             : _("Ambiance no longer checks for updates by itself"));
+        plex_settings_again(FALSE);
+        break;
+    case ACT_UPDNOW:
+        upd_check(TRUE);
+        break;
+    case ACT_UPDGO:
+        upd_get();
+        break;
+    case ACT_UPDINSTALL:
+        if (upd.ready) {
+            upd.quit_install = TRUE;
+            amb_log("update", "quitting to install");
+            running = FALSE;
+        }
+        break;
+    }
+}
+
+/* Ambiance's last act, quitting to install: the script started, on its
+ * own (Installer's window on Workbench), once all is closed. */
+static void upd_exit_run(void)
+{
+    BPTR in, out;
+    if (!upd.quit_install)
+        return;
+    in = Open((CONST_STRPTR)"NIL:", MODE_OLDFILE);
+    out = Open((CONST_STRPTR)"NIL:", MODE_NEWFILE);
+    if (!in || !out) {
+        if (in)
+            Close(in);
+        if (out)
+            Close(out);
+        return;
+    }
+    amb_log("update: starting", "Execute " UPD_SCRIPT);
+    if (SystemTags((CONST_STRPTR)"Execute " UPD_SCRIPT, SYS_Input, (ULONG)in, SYS_Output, (ULONG)out,
+                   SYS_Asynch, TRUE, SYS_UserShell, TRUE, NP_StackSize, 20000, TAG_END) == -1) {
+        Close(in);                          /* (not started: ours to close) */
+        Close(out);
+    }
+}
+
 static void ig_said(void)
 {
     char m[120];
@@ -3309,6 +3848,7 @@ static void settings_rebuild(void)
         case SETP_LANG: build_lang_settings(q); break;
         case SETP_IGAME: build_igame_settings(q); break;
         case SETP_WHD: build_whd_page(q); break;
+        case SETP_UPD: build_update_page(q); break;
         default: build_settings(q); break;
         }
         if (q->setp == SETP_FOLDSET)
@@ -11555,11 +12095,15 @@ static void plink_sign_out(void)
 static void whd_done(struct NetJob *j);
 static struct NetJob *whd_job;
 
+static BOOL upd_done(struct NetJob *j);
+
 void radio_done(struct NetJob *j)
 {
     struct Page *p = NULL, *again_p = NULL;
     char again[160];
     int d;
+    if (upd_done(j))
+        return;                             /* Settings > General > Updates' own */
     if (j == whd_job) {
         whd_done(j);                        /* WHDLoad's package */
         return;
@@ -13146,6 +13690,8 @@ static void act_action(struct Item *it)
     } else if (it->action == ACT_FSADD) {
         fs_rm = -1;
         folder_add(fs_page);
+    } else if (it->action >= ACT_UPDPAGE && it->action <= ACT_UPDINSTALL) {
+        upd_action(it->action);
     } else if (it->action == ACT_WHDPAGE) {
         open_settings_page("WHDLoad", build_whd_page);
     } else if (it->action == ACT_WHDGO) {
@@ -15174,6 +15720,7 @@ static int app_main(void)
                     flac_slow_check();      /* a FLAC track running dry: said once */
                     plink_tick();           /* signing in at plex.tv: asked after */
                     whd_tick();             /* WHDLoad coming: how much */
+                    upd_tick();             /* a newer Ambiance: the weekly check, a download */
                     dvd_watch();            /* Videos: a DVD put in or taken out */
                 }
                 mp_paula_check();           /* every tick: a moment's change seen too */
@@ -15383,6 +15930,7 @@ out:
     if (debug_on)
         dbg_mem_report();
     amb_log("libraries closed, exiting", "");
+    upd_exit_run();                         /* (quitting to install an update: Installer now) */
     amb_log_close();
     if (IntuitionBase)
         CloseLibrary((struct Library *)IntuitionBase);

@@ -583,6 +583,9 @@ MSG_68A32CF9
 MSG_00AC8B5C
 전체 화면 시각화
 ; Full screen visual
+MSG_483075A5
+업데이트
+; Updates
 MSG_1B9AE0BB
 영어
 ; English
@@ -1003,6 +1006,114 @@ WHDLoad 압축 푸는 중...
 MSG_5919FA2F
 WHDLoad가 설치되지 않았습니다: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+%s 출시
+; %s is out
+MSG_7794410D
+일주일에 한 번
+; Once a week
+MSG_61F7924E
+업데이트 확인 중...
+; Checking for updates...
+MSG_0DE021DF
+Ambiance %s 다운로드 중...
+; Downloading Ambiance %s...
+MSG_32167311
+압축 파일에 Install-Ambiance가 없음
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Installer를 찾을 수 없음
+; Installer was not found
+MSG_5673A653
+T:에 쓸 수 없음
+; T: could not be written
+MSG_7AD0498A
+업데이트를 받을 수 없음: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+압축 푸는 중...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s 설치 준비 완료
+; Ambiance %s is ready to install
+MSG_6B266F85
+압축을 풀지 못함: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Ambiance %s 출시: 설정 > 일반 > 업데이트
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminet에 더 새로운 Ambiance 없음
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance가 최신입니다
+; Ambiance is up to date
+MSG_652A55CE
+확인할 수 없음: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Ambiance 다운로드 중: %lu / %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Ambiance 다운로드 중: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+이 Ambiance는 %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+일주일에 한 번 확인
+; Check once a week
+MSG_442264B4
+시작할 때
+; as Ambiance starts
+MSG_6626F2F5
+확인 중...
+; Checking...
+MSG_4F0E0677
+지금 확인
+; Check now
+MSG_4A893EF6
+Aminet에는 %s (GitHub보다 늦을 수 있음)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+최신 버전입니다
+; This is the newest release
+MSG_420372BE
+오늘
+; today
+MSG_33BBEAA3
+%ld일 전
+; %ld day ago
+MSG_007B31FE
+%ld일 전
+; %ld days ago
+MSG_1061FD96
+마지막 확인: %s
+; Last checked: %s
+MSG_66FE205D
+Ambiance %s 출시
+; Ambiance %s is out
+MSG_1344107C
+종료 후 설치
+; Quit and install
+MSG_2CBFC487
+Ambiance가 종료되고 설치 프로그램이 시작됩니다. 평소 질문이 나오며 이 Ambiance의 서랍이 이미 선택되어 있습니다. 설정은 유지됩니다.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+%s 다운로드 및 설치
+; Download and install %s
+MSG_091EBD33
+새로운 기능
+; What's new
+MSG_3A68B3BB
+확인할 때 GitHub(HTTPS) 또는 Aminet에 최신 버전 번호만 묻습니다. 이 Amiga의 정보는 보내지 않습니다.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance가 일주일에 한 번 업데이트를 확인합니다
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance가 더 이상 스스로 업데이트를 확인하지 않습니다
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 iGame 목록: 게임 %ld개, 데모 %ld개
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ MHI 드라이버의 디코더가 사용 중이거나 없습니다
 MSG_166B781B
 MHI 버퍼를 위한 메모리가 부족합니다
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-빈 시그널이 없습니다
-; No signal free
 MSG_2F19A1CE
 음악이 시작되기 전에 트랙이 끝났습니다
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ MSG_755A0080
 MSG_1186B14C
 스트림이 MP3로 보이지 않습니다
 ; The stream does not look like MP3
+MSG_03D74A28
+빈 시그널이 없습니다
+; No signal free
 MSG_3AC77067
 방송국을 재생할 메모리가 부족합니다
 ; Not enough memory to play a station

@@ -583,6 +583,9 @@ Fontit
 MSG_00AC8B5C
 Koko näytön visualisointi
 ; Full screen visual
+MSG_483075A5
+Päivitykset
+; Updates
 MSG_1B9AE0BB
 Englanti
 ; English
@@ -1003,6 +1006,114 @@ Puretaan WHDLoadia...
 MSG_5919FA2F
 WHDLoadia ei asennettu: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+%s on julkaistu
+; %s is out
+MSG_7794410D
+Kerran viikossa
+; Once a week
+MSG_61F7924E
+Etsitään päivityksiä...
+; Checking for updates...
+MSG_0DE021DF
+Ladataan Ambiance %s...
+; Downloading Ambiance %s...
+MSG_32167311
+arkistossa ei ole Install-Ambiancea
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Installeria ei löytynyt
+; Installer was not found
+MSG_5673A653
+T:hen ei voitu kirjoittaa
+; T: could not be written
+MSG_7AD0498A
+Päivitystä ei voitu ladata: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+Puretaan...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s on valmis asennettavaksi
+; Ambiance %s is ready to install
+MSG_6B266F85
+Päivitystä ei purettu: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Ambiance %s on julkaistu: Asetukset > Yleiset > Päivitykset
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminetissa ei ole uudempaa Ambiancea
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance on ajan tasalla
+; Ambiance is up to date
+MSG_652A55CE
+Tarkistus ei onnistunut: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Ladataan Ambiancea: %lu / %lu kt
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Ladataan Ambiancea: %lu kt
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+Tämä on Ambiance %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+Tarkista kerran viikossa
+; Check once a week
+MSG_442264B4
+kun Ambiance käynnistyy
+; as Ambiance starts
+MSG_6626F2F5
+Tarkistetaan...
+; Checking...
+MSG_4F0E0677
+Tarkista nyt
+; Check now
+MSG_4A893EF6
+Aminetissa on %s (se voi olla GitHubia jäljessä)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+Tämä on uusin versio
+; This is the newest release
+MSG_420372BE
+tänään
+; today
+MSG_33BBEAA3
+%ld päivä sitten
+; %ld day ago
+MSG_007B31FE
+%ld päivää sitten
+; %ld days ago
+MSG_1061FD96
+Tarkistettu viimeksi: %s
+; Last checked: %s
+MSG_66FE205D
+Ambiance %s on julkaistu
+; Ambiance %s is out
+MSG_1344107C
+Lopeta ja asenna
+; Quit and install
+MSG_2CBFC487
+Ambiance sulkeutuu ja sen asennusohjelma käynnistyy tavallisine kysymyksineen, tämän Ambiancen laatikko valmiiksi valittuna. Asetukset säilyvät.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+Lataa ja asenna %s
+; Download and install %s
+MSG_091EBD33
+Uutta
+; What's new
+MSG_3A68B3BB
+Tarkistus kysyy GitHubilta (HTTPS:llä) tai Aminetista uusimman version numeron. Tästä Amigasta ei lähetetä mitään.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance etsii päivityksiä kerran viikossa
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance ei enää etsi päivityksiä itse
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 iGamen luettelo: %ld peliä, %ld demoa
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ MHI-ajurin purkaja on käytössä tai puuttuu
 MSG_166B781B
 Muisti ei riitä MHI:n puskureille
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-Ei vapaata signaalia
-; No signal free
 MSG_2F19A1CE
 Kappale loppui ennen kuin sen musiikki alkoi
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ Kappale loppui ennen sitä kohtaa
 MSG_1186B14C
 Striimi ei näytä MP3:lta
 ; The stream does not look like MP3
+MSG_03D74A28
+Ei vapaata signaalia
+; No signal free
 MSG_3AC77067
 Muisti ei riitä aseman soittamiseen
 ; Not enough memory to play a station

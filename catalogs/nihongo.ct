@@ -583,6 +583,9 @@ MSG_68A32CF9
 MSG_00AC8B5C
 全画面ビジュアライザー
 ; Full screen visual
+MSG_483075A5
+アップデート
+; Updates
 MSG_1B9AE0BB
 英語
 ; English
@@ -1003,6 +1006,114 @@ WHDLoadを展開中...
 MSG_5919FA2F
 WHDLoadはインストールされませんでした: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+%s が公開
+; %s is out
+MSG_7794410D
+週に1回
+; Once a week
+MSG_61F7924E
+アップデートを確認中...
+; Checking for updates...
+MSG_0DE021DF
+Ambiance %s をダウンロード中...
+; Downloading Ambiance %s...
+MSG_32167311
+アーカイブに Install-Ambiance がありません
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Installer が見つかりません
+; Installer was not found
+MSG_5673A653
+T: に書き込めません
+; T: could not be written
+MSG_7AD0498A
+ダウンロードできません: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+展開中...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s をインストールできます
+; Ambiance %s is ready to install
+MSG_6B266F85
+展開できません: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Ambiance %s が公開: 設定 > 全般 > アップデート
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminet に新しい Ambiance はありません
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance は最新です
+; Ambiance is up to date
+MSG_652A55CE
+確認できません: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Ambiance をダウンロード中: %lu / %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Ambiance をダウンロード中: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+この Ambiance は %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+週に1回確認
+; Check once a week
+MSG_442264B4
+起動時に
+; as Ambiance starts
+MSG_6626F2F5
+確認中...
+; Checking...
+MSG_4F0E0677
+今すぐ確認
+; Check now
+MSG_4A893EF6
+Aminet は %s (GitHub より遅れることがあります)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+これが最新版です
+; This is the newest release
+MSG_420372BE
+今日
+; today
+MSG_33BBEAA3
+%ld 日前
+; %ld day ago
+MSG_007B31FE
+%ld 日前
+; %ld days ago
+MSG_1061FD96
+最終確認: %s
+; Last checked: %s
+MSG_66FE205D
+Ambiance %s が公開
+; Ambiance %s is out
+MSG_1344107C
+終了してインストール
+; Quit and install
+MSG_2CBFC487
+Ambiance が終了し、インストーラーが起動します。いつもの質問が出ますが、この Ambiance のドロワーが選択済みです。設定はそのままです。
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+%s をダウンロードしてインストール
+; Download and install %s
+MSG_091EBD33
+新機能
+; What's new
+MSG_3A68B3BB
+確認では GitHub (HTTPS) または Aminet に最新版の番号を問い合わせます。この Amiga の情報は送信されません。
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance は週に1回アップデートを確認します
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance は自動でアップデートを確認しません
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 iGameのリスト: ゲーム %ld、デモ %ld
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ MHIドライバーのデコーダーは使用中か、ありません
 MSG_166B781B
 MHIのバッファー用のメモリが足りません
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-空きシグナルがありません
-; No signal free
 MSG_2F19A1CE
 音楽が始まる前にトラックが終わりました
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ MSG_755A0080
 MSG_1186B14C
 ストリームがMP3ではないようです
 ; The stream does not look like MP3
+MSG_03D74A28
+空きシグナルがありません
+; No signal free
 MSG_3AC77067
 局を再生するメモリが足りません
 ; Not enough memory to play a station
