@@ -15295,6 +15295,8 @@ out:
                                      * next Ambiance (a newer one) was handed the old one */
     amp_host_end();                 /* (a plug-in asked to go, its port taken down) */
     resume_store();                 /* what plays now, for the next start */
+    mp_stop();                      /* then silent at once: a decoder left going (FLAC on the
+                                     * 68k) held the rest of the quitting back 10 s and more */
     vo_end();                       /* (Picasso96API.library, if a video opened it) */
     st_mpv_close();                 /* (mpegv.library, if a video decoded by the CPU did) */
     {
