@@ -18,7 +18,7 @@
 #include "dvdiso.h"
 #include "igame.h"
 #include "unarc.h"
-#include "update.h"
+#include "updatekit.h"
 #include "whdinst.h"
 #include "lhost.h"
 #include "lkit.h"
@@ -3294,6 +3294,22 @@ static void whd_done(struct NetJob *j)
 #define UPD_DIR      "T:Ambiance-update"
 #define UPD_SCRIPT   "T:Ambiance-update.script"
 #define UPD_AFTER_S  20                        /* the weekly check: so long after starting */
+/* Where Ambiance's releases are (UpdateKit reads the answers, installs) */
+#define UPD_REPO          "luvwagn/Ambiance"
+#define UPD_API_HOST      "api.github.com"
+#define UPD_API_PATH      "/repos/" UPD_REPO "/releases/latest"
+#define UPD_ASSET         "ambiance-#?.lha"
+#define UPD_ASSET2        "AmbianceMC.lha"     /* (the same archive, Aminet's name) */
+#define UPD_AMINET_PLACE  "mus/play/AmbianceMC"
+#define UPD_AMINET_HOST   "aminet.net"
+#define UPD_AMINET_README "/" UPD_AMINET_PLACE ".readme"
+#define UPD_AMINET_LHA    "http://aminet.net/" UPD_AMINET_PLACE ".lha"
+
+/* Ambiance as UpdateKit sees it: its Installer script, where it is now */
+static const struct UkProject upd_project = {
+    "Ambiance", AMB_VERSION, UPD_REPO, UPD_ASSET, UPD_AMINET_PLACE, UK_INSTALLER, "Install-Ambiance",
+    "Ambiance/InstallWhere", NULL, NULL, NULL, NULL, 1, NULL
+};
 
 enum { UPDK_GITHUB = 1, UPDK_AMINET, UPDK_GET };
 static void open_settings_page(const char *title, void (*build)(struct Page *));
@@ -3308,9 +3324,8 @@ static struct {
     UWORD secs;                 /* seconds since starting (the weekly check waits) */
     const char *from;           /* "GitHub", "Aminet" */
     char why[120];              /* the last check's failure, "" none */
-    char installer[40];         /* the Installer found */
     ULONG shown;                /* download bytes last said */
-    struct UpdInfo info;        /* what the check found */
+    struct UkRelease info;      /* what the check found (UpdateKit's) */
     char test[16];              /* Debug's TestUpdate: "check", "aminet", "get", "dry" */
 } upd;
 
@@ -3367,28 +3382,7 @@ static BOOL upd_net_up(void)
 /* A newer release found. */
 static BOOL upd_newer(void)
 {
-    return upd.info.version[0] && upd_vercmp(upd.info.version, AMB_VERSION) > 0;
-}
-
-/* The Installer: where the Workbench keeps it. */
-static BOOL upd_find_installer(void)
-{
-    static const char *const at[] = { "SYS:Utilities/Installer", "SYS:System/Installer",
-                                      "C:Installer", "SYS:Tools/Installer" };
-    int i;
-    struct Process *me = (struct Process *)FindTask(NULL);
-    APTR oldwin = me->pr_WindowPtr;
-    me->pr_WindowPtr = (APTR)-1;
-    upd.installer[0] = 0;
-    for (i = 0; i < 4 && !upd.installer[0]; i++) {
-        BPTR l = Lock((CONST_STRPTR)at[i], ACCESS_READ);
-        if (l) {
-            UnLock(l);
-            amb_strlcpy(upd.installer, at[i], sizeof(upd.installer));
-        }
-    }
-    me->pr_WindowPtr = oldwin;
-    return upd.installer[0] != 0;
+    return upd.info.version[0] && uk_vercmp(upd.info.version, AMB_VERSION) > 0;
 }
 
 /* Settings > General's row: its tag. */
@@ -3463,10 +3457,10 @@ static void upd_get(void)
         return;
     }
     if (!upd.info.url[0] ||
-        !upd_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path)) ||
+        !uk_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path)) ||
         (tls && !https_ok())) {
         amb_strlcpy(upd.info.url, UPD_AMINET_LHA, sizeof(upd.info.url));
-        upd_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path));
+        uk_split_url(upd.info.url, &tls, host, sizeof(host), &port, path, sizeof(path));
     }
     if (!net_start() || !(j = AllocVec(sizeof(*j), MEMF_ANY | MEMF_CLEAR))) {
         set_msg(_("Not enough memory"));
@@ -3493,50 +3487,35 @@ static void upd_get(void)
     plex_settings_again(FALSE);
 }
 
-/* Where this Ambiance is: its drawer's parent ("Work:" for Work:Ambiance),
- * Install-Ambiance's own choice made again. FALSE: not known. */
-static BOOL upd_where(char *out, LONG max)
+/* UpdateKit's hooks: the spinner turning as the files come (a file at a
+ * time: 40 s for 1.0.0's on an A3000), its lines in Ambiance's log */
+static void upd_hook_progress(void *u, unsigned long got, unsigned long size)
 {
-    BPTR d = GetProgramDir(), par;
-    BOOL ok = FALSE;
-    if (!d || !(par = ParentDir(d)))
-        return FALSE;
-    ok = NameFromLock(par, (STRPTR)out, max) != 0;
-    UnLock(par);
-    return ok;
+    (void)u;
+    (void)got;
+    (void)size;
+    busy_dir_tick();
 }
 
-/* The archive unpacked: its Install-Ambiance there, and the script that
- * will run it once Ambiance has quit. */
+static void upd_hook_log(void *u, const char *what, const char *msg)
+{
+    (void)u;
+    amb_log(what, msg);
+}
+
+/* The archive unpacked, and (UpdateKit's UK_INSTALLER) its Install-
+ * Ambiance found, Ambiance/InstallWhere set, the script written that runs
+ * it once Ambiance has quit. */
 static BOOL upd_unpack(char *why, LONG wmax)
 {
-    char s[400], where[200];
-    BPTR f, l;
-    if (!unarc_extract(UPD_ARCHIVE, UPD_DIR, why, wmax))
+    struct UkHooks h;
+    memset(&h, 0, sizeof(h));
+    h.progress = upd_hook_progress;
+    h.log = upd_hook_log;
+    if (uk_unpack(UPD_ARCHIVE, UPD_DIR, &h, why, (int)wmax) != UK_OK)
         return FALSE;
-    if (!(l = Lock((CONST_STRPTR)UPD_DIR "/Install-Ambiance", ACCESS_READ))) {
-        amb_strlcpy(why, _("the archive has no Install-Ambiance"), wmax);
-        return FALSE;
-    }
-    UnLock(l);
-    if (!upd_find_installer()) {
-        amb_strlcpy(why, _("Installer was not found"), wmax);
-        return FALSE;
-    }
-    if (!(f = Open((CONST_STRPTR)UPD_SCRIPT, MODE_NEWFILE))) {
-        amb_strlcpy(why, _("T: could not be written"), wmax);
-        return FALSE;
-    }
-    /* (MINUSER AVERAGE, as its icon has it: Novice would answer the
-     * questions itself; the Installer's stack, not the Shell's 4 KB) */
-    sprintf(s, "Stack 20000\nCD \"" UPD_DIR "\"\n%s\"%s\" Install-Ambiance APPNAME Ambiance "
-               "MINUSER AVERAGE\nCD T:\nDelete >NIL: \"" UPD_DIR "\" \"" UPD_ARCHIVE "\" ALL QUIET\n",
-            strstr(upd.test, "dry") ? "Echo >T:Ambiance-update-dry.txt " : "", upd.installer);
-    Write(f, s, (LONG)strlen(s));
-    Close(f);
-    if (upd_where(where, sizeof(where)))
-        SetVar((CONST_STRPTR)UPD_WHERE_VAR, (CONST_STRPTR)where, -1, GVF_GLOBAL_ONLY);
-    return TRUE;
+    DeleteFile((CONST_STRPTR)UPD_ARCHIVE);  /* (unpacked: not needed) */
+    return uk_install(&upd_project, UPD_DIR, UPD_SCRIPT, &h, NULL, NULL, why, (int)wmax) == UK_OK;
 }
 
 /* A job of the update's come back: TRUE it was one. */
@@ -3561,9 +3540,7 @@ static BOOL upd_done(struct NetJob *j)
             set_msg(_("Unpacking..."));     /* (shown now: it takes 40 s on an A3000) */
             if (g.win)
                 gfx_present(&g);
-            unarc_tick = busy_dir_tick;     /* the spinner turning as the files come */
-            ok = upd_unpack(why, sizeof(why));
-            unarc_tick = NULL;
+            ok = upd_unpack(why, sizeof(why));   /* (UpdateKit's: the spinner by its hook) */
             busy_end(TRUE);
             if (ok) {
                 upd.ready = TRUE;
@@ -3580,10 +3557,12 @@ static BOOL upd_done(struct NetJob *j)
             set_msg(m);
         }
     } else {
-        struct UpdInfo u;
+        struct UkRelease u;
         BOOL got = j->body && !j->err[0] &&
-                   (upd.kind == UPDK_GITHUB ? upd_from_github((const char *)j->body, &u)
-                                            : upd_from_aminet((const char *)j->body, &u));
+                   (upd.kind == UPDK_GITHUB ? uk_from_github((const char *)j->body, UPD_ASSET, &u)
+                                            : uk_from_aminet((const char *)j->body, UPD_AMINET_PLACE, &u));
+        if (got && upd.kind == UPDK_GITHUB && !u.url[0])
+            uk_from_github((const char *)j->body, UPD_ASSET2, &u);     /* (Aminet's name, alone) */
         if (!got && upd.kind == UPDK_GITHUB) {
             /* GitHub not answering as it should: Aminet's readme then */
             sprintf(m, "GitHub: %.100s", j->err[0] ? j->err : "no release read");
@@ -3613,7 +3592,7 @@ static BOOL upd_done(struct NetJob *j)
                     save_setting(UPD_TOLD_VAR, u.version);
                 }
             } else if (upd.loud) {
-                set_msg(upd.kind == UPDK_AMINET && upd_vercmp(u.version, AMB_VERSION) < 0
+                set_msg(upd.kind == UPDK_AMINET && uk_vercmp(u.version, AMB_VERSION) < 0
                             ? _("Aminet has no newer Ambiance") : _("Ambiance is up to date"));
             }
             if (upd_newer() && (strstr(upd.test, "get") || strstr(upd.test, "dry"))) {
@@ -3709,7 +3688,7 @@ static void build_update_page(struct Page *p)
         sprintf(line, _("Could not check: %.100s"), upd.why);
         heading_item(p, line);
     } else if (upd.checked && !upd_newer() && upd.from && !strcmp(upd.from, "Aminet") &&
-               upd_vercmp(upd.info.version, AMB_VERSION) < 0) {
+               uk_vercmp(upd.info.version, AMB_VERSION) < 0) {
         /* (Aminet's copy behind this one: its newest not yet moved there) */
         sprintf(line, _("Aminet has %s (it can lag behind GitHub)"), upd.info.version);
         heading_item(p, line);
@@ -3791,24 +3770,17 @@ static void upd_action(UBYTE act)
  * own (Installer's window on Workbench), once all is closed. */
 static void upd_exit_run(void)
 {
-    BPTR in, out;
     if (!upd.quit_install)
         return;
-    in = Open((CONST_STRPTR)"NIL:", MODE_OLDFILE);
-    out = Open((CONST_STRPTR)"NIL:", MODE_NEWFILE);
-    if (!in || !out) {
-        if (in)
-            Close(in);
-        if (out)
-            Close(out);
+    if (strstr(upd.test, "dry")) {
+        /* (Debug's dry run: the script kept to be read, not run) */
+        DeleteFile((CONST_STRPTR)"T:Ambiance-update-dry.txt");
+        Rename((CONST_STRPTR)UPD_SCRIPT, (CONST_STRPTR)"T:Ambiance-update-dry.txt");
+        amb_log("update", "dry run: the script kept as T:Ambiance-update-dry.txt");
         return;
     }
     amb_log("update: starting", "Execute " UPD_SCRIPT);
-    if (SystemTags((CONST_STRPTR)"Execute " UPD_SCRIPT, SYS_Input, (ULONG)in, SYS_Output, (ULONG)out,
-                   SYS_Asynch, TRUE, SYS_UserShell, TRUE, NP_StackSize, 20000, TAG_END) == -1) {
-        Close(in);                          /* (not started: ours to close) */
-        Close(out);
-    }
+    uk_run_at_exit(UPD_SCRIPT);
 }
 
 static void ig_said(void)

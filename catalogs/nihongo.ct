@@ -1018,15 +1018,6 @@ MSG_61F7924E
 MSG_0DE021DF
 Ambiance %s をダウンロード中...
 ; Downloading Ambiance %s...
-MSG_32167311
-アーカイブに Install-Ambiance がありません
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Installer が見つかりません
-; Installer was not found
-MSG_5673A653
-T: に書き込めません
-; T: could not be written
 MSG_7AD0498A
 ダウンロードできません: %.100s
 ; The update could not be downloaded: %.100s

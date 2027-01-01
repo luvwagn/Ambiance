@@ -28,7 +28,7 @@ CPU     = -m68020-60
 # a sprintf that may write past its buffer (numbers at their widest) is
 # an error, not a warning that scrolls past
 CFLAGS  = -Os $(CPU) -noixemul -Wall -Wextra -Wno-pointer-sign \
-          -Werror=format-overflow=2 -Werror=format-truncation=2 -Isrc/sqlib/include -Iextras/dvdnav/include -Iextras/ac3/include -Iextras/mpegv/include -Iextras/aac68k/include \
+          -Werror=format-overflow=2 -Werror=format-truncation=2 -Isrc/sqlib/include -Iextras/dvdnav/include -Iextras/ac3/include -Iextras/mpegv/include -Iextras/aac68k/include -Iextras/updatekit/include \
           -Ibuild -DAMB_VERSION="\"$(FULL_VERSION)\"" -DAMB_DATE="\"$(ADATE)\""
 # The layouts' interface (src/layout.h, src/lkcore.h) as a number: a
 # layout library built against other versions of them is never used
@@ -48,7 +48,7 @@ SRCS = src/main.c src/mpgthumb.c src/details.c src/lvhost.c src/gfx.c src/view.c
        src/log.c src/debug.c src/net.c src/radio.c src/radiocsv.c src/stream.c src/plex.c src/plexxml.c src/jellyfin.c src/jfjson.c src/ham8.c src/songinfo.c src/nfo.c src/cjk.c src/lang.c \
        src/vis.c src/visflow.c src/amphost.c src/vistab.c src/cpucheck.c src/anim.c src/animdec.c src/animdraw.c src/beets.c \
        src/jpgthumb.c src/shrink.c src/iconify.c src/zz9k.c src/vprobe.c src/video.c src/tspack.c \
-       src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/update.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
+       src/dvdplay.c src/dvddisc.c src/dvdiso.c src/glyph.c src/ownlib.c src/spu.c src/igame.c src/igamecsv.c src/unarc.c src/whdinst.c src/lkcore.c src/lkit.c src/lhost.c src/copper.c src/classic/classic.c \
        src/classic/input.c src/aarplay.c src/aac68k.c
 # jdec twice, for the 68060 and for the 68020-68040: see build/jdec060.o
 JDEC_OBJS = build/jdec060.o build/jdec020.o build/jdec_cpu.o
@@ -58,6 +58,11 @@ OBJS = $(patsubst src/%.c,build/%.o,$(SRCS)) build/eaglehost.o build/hfft.o buil
 # (extras/ambaudio), src/aarplay.c
 AAR_INC = -Iextras/aar/client/include -Iextras/aar/include
 OBJS += build/aar_serve.o build/aar_serve_core.o
+# Settings > General > Updates: UpdateKit (extras/updatekit, a submodule):
+# its parsing, unpacking and Installer script; the fetching is net.c's
+UK_DIR  = extras/updatekit
+UK_OBJS = build/uk_core.o build/uk_util.o build/uk_unarc.o build/uk_install.o
+OBJS += $(UK_OBJS)
 build/aarplay.o: CFLAGS += $(AAR_INC)
 # AmiSSL 6 as well as 5: src/tls.c compiled again against AmiSSL 6.1's SDK
 # headers (extras/amissl6, Apache 2.0), its functions tls6_; tls.o opens
@@ -544,12 +549,16 @@ build/igame_host: tests/igame_host.c src/igamecsv.c src/igamecsv.h
 	@mkdir -p build
 	@$(HOSTCC) -O2 -Wall -o $@ tests/igame_host.c src/igamecsv.c
 
-build/update_host: tests/update_host.c src/update.c src/update.h
-	@mkdir -p build
-	@$(HOSTCC) -O2 -Wall -o $@ tests/update_host.c src/update.c
+build/uk_%.o: $(UK_DIR)/src/uk_%.c $(UK_DIR)/include/updatekit.h $(UK_DIR)/src/uk_priv.h
+	@echo "  CC    $@ (UpdateKit)"
+	@$(CC) $(CFLAGS) -I$(UK_DIR)/src -c -o $@ $<
 
-test-update: build/update_host
-	@build/update_host > build/test-update.txt && echo "  CHECK updates (versions, GitHub, Aminet) ok" || (cat build/test-update.txt; exit 1)
+build/uk_host: $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c $(UK_DIR)/include/updatekit.h
+	@mkdir -p build
+	@$(HOSTCC) -O2 -Wall -I$(UK_DIR)/include -o $@ $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c
+
+test-update: build/uk_host
+	@build/uk_host > build/test-update.txt && echo "  CHECK updates (UpdateKit: versions, GitHub, Aminet, patterns) ok" || (cat build/test-update.txt; exit 1)
 
 test-igame: build/igame_host
 	@build/igame_host > build/test-igame.txt && echo "  CHECK iGame's list ok" || (cat build/test-igame.txt; exit 1)

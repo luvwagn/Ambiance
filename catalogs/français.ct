@@ -1018,15 +1018,6 @@ Recherche de mises à jour...
 MSG_0DE021DF
 Téléchargement d'Ambiance %s...
 ; Downloading Ambiance %s...
-MSG_32167311
-l'archive ne contient pas Install-Ambiance
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Installer est introuvable
-; Installer was not found
-MSG_5673A653
-Impossible d'écrire dans T:
-; T: could not be written
 MSG_7AD0498A
 La mise à jour n'a pas pu être téléchargée : %.100s
 ; The update could not be downloaded: %.100s

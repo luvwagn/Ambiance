@@ -1018,15 +1018,6 @@ MSG_61F7924E
 MSG_0DE021DF
 Ambiance %s 다운로드 중...
 ; Downloading Ambiance %s...
-MSG_32167311
-압축 파일에 Install-Ambiance가 없음
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Installer를 찾을 수 없음
-; Installer was not found
-MSG_5673A653
-T:에 쓸 수 없음
-; T: could not be written
 MSG_7AD0498A
 업데이트를 받을 수 없음: %.100s
 ; The update could not be downloaded: %.100s

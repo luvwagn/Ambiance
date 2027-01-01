@@ -1018,15 +1018,6 @@ Etsitään päivityksiä...
 MSG_0DE021DF
 Ladataan Ambiance %s...
 ; Downloading Ambiance %s...
-MSG_32167311
-arkistossa ei ole Install-Ambiancea
-; the archive has no Install-Ambiance
-MSG_3A4869E3
-Installeria ei löytynyt
-; Installer was not found
-MSG_5673A653
-T:hen ei voitu kirjoittaa
-; T: could not be written
 MSG_7AD0498A
 Päivitystä ei voitu ladata: %.100s
 ; The update could not be downloaded: %.100s
