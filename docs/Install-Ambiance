@@ -1,4 +1,4 @@
-; $VER: Install-Ambiance 1.8 (20.11.2026)
+; $VER: Install-Ambiance 1.9 (31.12.2026)
 ;
 ; Installer script for Ambiance: the program with its fonts, licences and
 ; its own libraries in Ambiance/Libs (ambsql.library for beets,
@@ -31,6 +31,10 @@
 ; This file is Latin-1 (Français, Español, Português).
 
 (set @app-name "Ambiance")
+; started by Ambiance to install an update (Settings > General > Updates):
+; where the running one is, its drawer's parent, as the place to go
+(set #here (getenv "Ambiance/InstallWhere"))
+(if (<> #here "") (set @default-dest #here))
 (welcome "Welcome to Ambiance, a media centre for the Amiga.\n\nThis installs Ambiance and the languages you choose. Settings on an earlier installation are kept.")
 
 (set #where

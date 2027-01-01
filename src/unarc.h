@@ -23,4 +23,7 @@ BOOL unarc_extract(const char *archive, const char *dest, char *why, LONG wmax);
  * that would leave nothing. */
 BOOL unarc_safe_name(const char *name);
 
+/* Called before each file unpacked (xadmaster.library's way), NULL none. */
+extern void (*unarc_tick)(void);
+
 #endif

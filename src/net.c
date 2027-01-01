@@ -53,6 +53,11 @@ struct Library *SocketBase;         /* the network process's alone */
 #define BODY_MAX    (1536UL << 10)  /* a body larger is cut off */
 #define MAX_HOSTS   8
 #define REDIRECTS   3
+/* A redirect's address can be long: GitHub's release downloads go to a
+ * signed address of 700 bytes and more (cut at 400 it read as nonsense,
+ * "The server answered 618"). run's and fetch's buffers, static: the
+ * network process's alone. */
+#define LOC_MAX     2048
 
 static struct TlsLib tls;           /* AmiSSL, the process's own (tls.c) */
 static volatile BOOL use_https;     /* Settings > Networking > HTTPS, set by the UI */
@@ -551,7 +556,8 @@ static BOOL split_url(const char *url, char *host, LONG hmax, UWORD *port_no, ch
 static BOOL fetch(struct NetJob *j, ULONG addr, const char *host, UWORD port_no,
                   const char *path, BOOL secure)
 {
-    char req[900], clen[80];
+    static char req[LOC_MAX + 600];        /* (the process's alone) */
+    char clen[80];
     LONG s;
     APTR c = NULL;
     BOOL ok;
@@ -849,7 +855,8 @@ static void gdm_account(struct NetJob *j)
 
 static void run(struct NetJob *j)
 {
-    char host[80], path[400], loc[400];
+    static char path[LOC_MAX], loc[LOC_MAX];
+    char host[80];
     UWORD port_no = 80;
     ULONG addr = 0;
     UBYTE secure = j->tls;

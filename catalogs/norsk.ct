@@ -583,6 +583,9 @@ Skrifttyper
 MSG_00AC8B5C
 Visualisering i full skjerm
 ; Full screen visual
+MSG_483075A5
+Oppdateringer
+; Updates
 MSG_1B9AE0BB
 Engelsk
 ; English
@@ -1003,6 +1006,114 @@ Pakker ut WHDLoad...
 MSG_5919FA2F
 WHDLoad ble ikke installert: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+%s er kommet
+; %s is out
+MSG_7794410D
+En gang i uken
+; Once a week
+MSG_61F7924E
+Ser etter oppdateringer...
+; Checking for updates...
+MSG_0DE021DF
+Laster ned Ambiance %s...
+; Downloading Ambiance %s...
+MSG_32167311
+arkivet har ingen Install-Ambiance
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Fant ikke Installer
+; Installer was not found
+MSG_5673A653
+Kunne ikke skrive til T:
+; T: could not be written
+MSG_7AD0498A
+Oppdateringen kunne ikke lastes ned: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+Pakker ut...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s er klar til å installeres
+; Ambiance %s is ready to install
+MSG_6B266F85
+Oppdateringen ble ikke pakket ut: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Ambiance %s er kommet: Innstillinger > Generelt > Oppdateringer
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminet har ingen nyere Ambiance
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance er oppdatert
+; Ambiance is up to date
+MSG_652A55CE
+Kunne ikke sjekke: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Laster ned Ambiance: %lu av %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Laster ned Ambiance: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+Dette er Ambiance %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+Sjekk en gang i uken
+; Check once a week
+MSG_442264B4
+når Ambiance starter
+; as Ambiance starts
+MSG_6626F2F5
+Sjekker...
+; Checking...
+MSG_4F0E0677
+Sjekk nå
+; Check now
+MSG_4A893EF6
+Aminet har %s (kan ligge etter GitHub)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+Dette er den nyeste versjonen
+; This is the newest release
+MSG_420372BE
+i dag
+; today
+MSG_33BBEAA3
+for %ld dag siden
+; %ld day ago
+MSG_007B31FE
+for %ld dager siden
+; %ld days ago
+MSG_1061FD96
+Sist sjekket: %s
+; Last checked: %s
+MSG_66FE205D
+Ambiance %s er kommet
+; Ambiance %s is out
+MSG_1344107C
+Avslutt og installer
+; Quit and install
+MSG_2CBFC487
+Ambiance avsluttes og installasjonsprogrammet starter, med de vanlige spørsmålene og denne Ambiances skuff allerede valgt. Innstillingene beholdes.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+Last ned og installer %s
+; Download and install %s
+MSG_091EBD33
+Nytt
+; What's new
+MSG_3A68B3BB
+En sjekk spør GitHub (med HTTPS) eller Aminet om nummeret på den nyeste versjonen. Ingenting om denne Amigaen sendes.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance ser etter oppdateringer en gang i uken
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance ser ikke lenger etter oppdateringer selv
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 iGames liste: %ld spill, %ld demoer
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ Dekoderen til MHI-driveren er i bruk, eller finnes ikke
 MSG_166B781B
 Ikke nok minne til MHI sine buffere
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-Ingen ledig signal
-; No signal free
 MSG_2F19A1CE
 Sporet sluttet før musikken begynte
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ Sporet sluttet før det tidspunktet
 MSG_1186B14C
 Strømmen ser ikke ut som MP3
 ; The stream does not look like MP3
+MSG_03D74A28
+Ingen ledig signal
+; No signal free
 MSG_3AC77067
 Ikke nok minne til å spille en stasjon
 ; Not enough memory to play a station

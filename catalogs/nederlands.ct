@@ -583,6 +583,9 @@ Lettertypen
 MSG_00AC8B5C
 Schermvullende visualisatie
 ; Full screen visual
+MSG_483075A5
+Updates
+; Updates
 MSG_1B9AE0BB
 Engels
 ; English
@@ -1003,6 +1006,114 @@ WHDLoad uitpakken...
 MSG_5919FA2F
 WHDLoad is niet geïnstalleerd: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+%s is uit
+; %s is out
+MSG_7794410D
+Eens per week
+; Once a week
+MSG_61F7924E
+Zoeken naar updates...
+; Checking for updates...
+MSG_0DE021DF
+Ambiance %s downloaden...
+; Downloading Ambiance %s...
+MSG_32167311
+het archief bevat geen Install-Ambiance
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Installer is niet gevonden
+; Installer was not found
+MSG_5673A653
+Kan niet naar T: schrijven
+; T: could not be written
+MSG_7AD0498A
+De update kon niet worden gedownload: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+Uitpakken...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s is klaar om te installeren
+; Ambiance %s is ready to install
+MSG_6B266F85
+De update is niet uitgepakt: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Ambiance %s is uit: Instellingen > Algemeen > Updates
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminet heeft geen nieuwere Ambiance
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance is bijgewerkt
+; Ambiance is up to date
+MSG_652A55CE
+Controleren mislukt: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Ambiance downloaden: %lu van %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Ambiance downloaden: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+Dit is Ambiance %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+Eens per week controleren
+; Check once a week
+MSG_442264B4
+als Ambiance start
+; as Ambiance starts
+MSG_6626F2F5
+Controleren...
+; Checking...
+MSG_4F0E0677
+Nu controleren
+; Check now
+MSG_4A893EF6
+Aminet heeft %s (kan achterlopen op GitHub)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+Dit is de nieuwste versie
+; This is the newest release
+MSG_420372BE
+vandaag
+; today
+MSG_33BBEAA3
+%ld dag geleden
+; %ld day ago
+MSG_007B31FE
+%ld dagen geleden
+; %ld days ago
+MSG_1061FD96
+Laatst gecontroleerd: %s
+; Last checked: %s
+MSG_66FE205D
+Ambiance %s is uit
+; Ambiance %s is out
+MSG_1344107C
+Afsluiten en installeren
+; Quit and install
+MSG_2CBFC487
+Ambiance sluit af en het installatieprogramma start, met de gebruikelijke vragen en de lade van deze Ambiance al gekozen. De instellingen blijven bewaard.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+%s downloaden en installeren
+; Download and install %s
+MSG_091EBD33
+Wat is er nieuw
+; What's new
+MSG_3A68B3BB
+Een controle vraagt GitHub (met HTTPS) of Aminet naar het nummer van de nieuwste versie. Er wordt niets over deze Amiga verzonden.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance zoekt eens per week naar updates
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance zoekt niet meer zelf naar updates
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 Lijst van iGame: %ld spellen, %ld demo's
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ De decoder van het MHI-stuurprogramma is in gebruik, of ontbreekt
 MSG_166B781B
 Niet genoeg geheugen voor de buffers van MHI
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-Geen signaal vrij
-; No signal free
 MSG_2F19A1CE
 Het nummer eindigde voordat de muziek begon
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ Het nummer eindigde voor dat moment
 MSG_1186B14C
 De stream lijkt niet op MP3
 ; The stream does not look like MP3
+MSG_03D74A28
+Geen signaal vrij
+; No signal free
 MSG_3AC77067
 Niet genoeg geheugen om een zender te spelen
 ; Not enough memory to play a station

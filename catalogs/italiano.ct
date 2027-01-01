@@ -583,6 +583,9 @@ Caratteri
 MSG_00AC8B5C
 Visualizzazione a schermo intero
 ; Full screen visual
+MSG_483075A5
+Aggiornamenti
+; Updates
 MSG_1B9AE0BB
 Inglese
 ; English
@@ -1003,6 +1006,114 @@ Estrazione di WHDLoad...
 MSG_5919FA2F
 WHDLoad non è stato installato: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+È uscita la %s
+; %s is out
+MSG_7794410D
+Una volta alla settimana
+; Once a week
+MSG_61F7924E
+Ricerca di aggiornamenti...
+; Checking for updates...
+MSG_0DE021DF
+Download di Ambiance %s...
+; Downloading Ambiance %s...
+MSG_32167311
+l'archivio non contiene Install-Ambiance
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Installer non trovato
+; Installer was not found
+MSG_5673A653
+Impossibile scrivere in T:
+; T: could not be written
+MSG_7AD0498A
+Impossibile scaricare l'aggiornamento: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+Estrazione...
+; Unpacking...
+MSG_38BF5D64
+Ambiance %s è pronto da installare
+; Ambiance %s is ready to install
+MSG_6B266F85
+L'aggiornamento non è stato estratto: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+È uscito Ambiance %s: Impostazioni > Generale > Aggiornamenti
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Aminet non ha un Ambiance più recente
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Ambiance è aggiornato
+; Ambiance is up to date
+MSG_652A55CE
+Verifica non riuscita: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Download di Ambiance: %lu di %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Download di Ambiance: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+Questo è Ambiance %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+Controlla una volta alla settimana
+; Check once a week
+MSG_442264B4
+all'avvio di Ambiance
+; as Ambiance starts
+MSG_6626F2F5
+Verifica...
+; Checking...
+MSG_4F0E0677
+Controlla ora
+; Check now
+MSG_4A893EF6
+Aminet ha la %s (può essere indietro rispetto a GitHub)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+Questa è la versione più recente
+; This is the newest release
+MSG_420372BE
+oggi
+; today
+MSG_33BBEAA3
+%ld giorno fa
+; %ld day ago
+MSG_007B31FE
+%ld giorni fa
+; %ld days ago
+MSG_1061FD96
+Ultimo controllo: %s
+; Last checked: %s
+MSG_66FE205D
+È uscito Ambiance %s
+; Ambiance %s is out
+MSG_1344107C
+Esci e installa
+; Quit and install
+MSG_2CBFC487
+Ambiance si chiude e parte il suo programma di installazione, con le solite domande e il cassetto di questo Ambiance già scelto. Le impostazioni restano.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+Scarica e installa la %s
+; Download and install %s
+MSG_091EBD33
+Novità
+; What's new
+MSG_3A68B3BB
+Un controllo chiede a GitHub (con HTTPS) o ad Aminet il numero della versione più recente. Nulla di questo Amiga viene inviato.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Ambiance cerca aggiornamenti una volta alla settimana
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Ambiance non cerca più aggiornamenti da solo
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 Elenco di iGame: %ld giochi, %ld demo
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ Il decodificatore del driver MHI è in uso, o manca
 MSG_166B781B
 Memoria insufficiente per i buffer di MHI
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-Nessun segnale libero
-; No signal free
 MSG_2F19A1CE
 La traccia è finita prima che iniziasse la musica
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ La traccia è finita prima di quel momento
 MSG_1186B14C
 Il flusso non sembra MP3
 ; The stream does not look like MP3
+MSG_03D74A28
+Nessun segnale libero
+; No signal free
 MSG_3AC77067
 Memoria insufficiente per suonare una stazione
 ; Not enough memory to play a station

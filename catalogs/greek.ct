@@ -583,6 +583,9 @@ MSG_68A32CF9
 MSG_00AC8B5C
 Οπτικά πλήρους οθόνης
 ; Full screen visual
+MSG_483075A5
+Ενημερώσεις
+; Updates
 MSG_1B9AE0BB
 Αγγλικά
 ; English
@@ -1003,6 +1006,114 @@ MSG_3C373586
 MSG_5919FA2F
 Το WHDLoad δεν εγκαταστάθηκε: %.120s
 ; WHDLoad was not installed: %.120s
+MSG_28B4D597
+Βγήκε η %s
+; %s is out
+MSG_7794410D
+Εβδομαδιαία
+; Once a week
+MSG_61F7924E
+Αναζήτηση ενημερώσεων...
+; Checking for updates...
+MSG_0DE021DF
+Λήψη του Ambiance %s...
+; Downloading Ambiance %s...
+MSG_32167311
+το αρχείο δεν έχει Install-Ambiance
+; the archive has no Install-Ambiance
+MSG_3A4869E3
+Δεν βρέθηκε το Installer
+; Installer was not found
+MSG_5673A653
+Δεν γράφεται το T:
+; T: could not be written
+MSG_7AD0498A
+Η ενημέρωση δεν κατέβηκε: %.100s
+; The update could not be downloaded: %.100s
+MSG_38BE99D9
+Αποσυμπίεση...
+; Unpacking...
+MSG_38BF5D64
+Το Ambiance %s είναι έτοιμο
+; Ambiance %s is ready to install
+MSG_6B266F85
+Η ενημέρωση δεν αποσυμπιέστηκε: %.100s
+; The update was not unpacked: %.100s
+MSG_39427F2C
+Βγήκε το Ambiance %s: Ρυθμίσεις > Γενικά > Ενημερώσεις
+; Ambiance %s is out: Settings > General > Updates
+MSG_591364A3
+Το Aminet δεν έχει νεότερο Ambiance
+; Aminet has no newer Ambiance
+MSG_5CAD52CF
+Το Ambiance είναι ενημερωμένο
+; Ambiance is up to date
+MSG_652A55CE
+Ο έλεγχος απέτυχε: %.100s
+; Could not check: %.100s
+MSG_6FE0BB6B
+Λήψη Ambiance: %lu από %lu KB
+; Downloading Ambiance: %lu of %lu KB
+MSG_6AD53092
+Λήψη Ambiance: %lu KB
+; Downloading Ambiance: %lu KB
+MSG_43161FBE
+Αυτό είναι το Ambiance %s (%s)
+; This is Ambiance %s (%s)
+MSG_1525E86D
+Εβδομαδιαίος έλεγχος
+; Check once a week
+MSG_442264B4
+με την εκκίνηση
+; as Ambiance starts
+MSG_6626F2F5
+Έλεγχος...
+; Checking...
+MSG_4F0E0677
+Έλεγχος τώρα
+; Check now
+MSG_4A893EF6
+Το Aminet έχει την %s (ίσως πίσω από το GitHub)
+; Aminet has %s (it can lag behind GitHub)
+MSG_78EF4B1F
+Αυτή είναι η νεότερη έκδοση
+; This is the newest release
+MSG_420372BE
+σήμερα
+; today
+MSG_33BBEAA3
+πριν από %ld μέρα
+; %ld day ago
+MSG_007B31FE
+πριν από %ld μέρες
+; %ld days ago
+MSG_1061FD96
+Τελευταίος έλεγχος: %s
+; Last checked: %s
+MSG_66FE205D
+Βγήκε το Ambiance %s
+; Ambiance %s is out
+MSG_1344107C
+Έξοδος και εγκατάσταση
+; Quit and install
+MSG_2CBFC487
+Το Ambiance κλείνει και ξεκινά η εγκατάσταση, με τις συνήθεις ερωτήσεις και τον φάκελό του ήδη επιλεγμένο. Οι ρυθμίσεις μένουν.
+; Ambiance quits and its installer starts, asking its usual questions with this Ambiance's drawer already chosen. Settings are kept.
+MSG_33217A11
+Λήψη και εγκατάσταση της %s
+; Download and install %s
+MSG_091EBD33
+Τι νέο υπάρχει
+; What's new
+MSG_3A68B3BB
+Ο έλεγχος ρωτά το GitHub (με HTTPS) ή το Aminet ποια είναι η νεότερη έκδοση. Τίποτα για το Amiga δεν στέλνεται.
+; A check asks GitHub (with HTTPS) or Aminet for the newest release's number. Nothing about this Amiga is sent.
+MSG_7FD47F55
+Το Ambiance ελέγχει για ενημερώσεις κάθε εβδομάδα
+; Ambiance checks for updates once a week
+MSG_2C2045A3
+Το Ambiance δεν ελέγχει πια μόνο του για ενημερώσεις
+; Ambiance no longer checks for updates by itself
 MSG_72928549
 Λίστα του iGame: %ld παιχνίδια, %ld demos
 ; iGame's list: %ld games, %ld demos
@@ -2227,9 +2338,6 @@ MSG_74E4B952
 MSG_166B781B
 Λίγη μνήμη για τα buffers του MHI
 ; Not enough memory for MHI's buffers
-MSG_03D74A28
-Κανένα ελεύθερο signal
-; No signal free
 MSG_2F19A1CE
 Το κομμάτι τελείωσε πριν τη μουσική
 ; The track ended before its music began
@@ -2239,6 +2347,9 @@ MSG_755A0080
 MSG_1186B14C
 Η ροή δεν μοιάζει με MP3
 ; The stream does not look like MP3
+MSG_03D74A28
+Κανένα ελεύθερο signal
+; No signal free
 MSG_3AC77067
 Δεν φτάνει η μνήμη για σταθμό
 ; Not enough memory to play a station
