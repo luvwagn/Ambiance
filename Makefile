@@ -61,7 +61,7 @@ OBJS += build/aar_serve.o build/aar_serve_core.o
 # Settings > General > Updates: UpdateKit (extras/updatekit, a submodule):
 # its parsing, unpacking and Installer script; the fetching is net.c's
 UK_DIR  = extras/updatekit
-UK_OBJS = build/uk_core.o build/uk_util.o build/uk_unarc.o build/uk_install.o
+UK_OBJS = build/uk_core.o build/uk_util.o build/uk_proxy.o build/uk_unarc.o build/uk_install.o
 OBJS += $(UK_OBJS)
 build/aarplay.o: CFLAGS += $(AAR_INC)
 # AmiSSL 6 as well as 5: src/tls.c compiled again against AmiSSL 6.1's SDK
@@ -553,12 +553,12 @@ build/uk_%.o: $(UK_DIR)/src/uk_%.c $(UK_DIR)/include/updatekit.h $(UK_DIR)/src/u
 	@echo "  CC    $@ (UpdateKit)"
 	@$(CC) $(CFLAGS) -I$(UK_DIR)/src -c -o $@ $<
 
-build/uk_host: $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c $(UK_DIR)/include/updatekit.h
+build/uk_host: $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c $(UK_DIR)/src/uk_proxy.c $(UK_DIR)/include/updatekit.h
 	@mkdir -p build
-	@$(HOSTCC) -O2 -Wall -I$(UK_DIR)/include -o $@ $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c
+	@$(HOSTCC) -O2 -Wall -I$(UK_DIR)/include -o $@ $(UK_DIR)/tests/uk_host.c $(UK_DIR)/src/uk_core.c $(UK_DIR)/src/uk_proxy.c
 
 test-update: build/uk_host
-	@build/uk_host > build/test-update.txt && echo "  CHECK updates (UpdateKit: versions, GitHub, Aminet, patterns) ok" || (cat build/test-update.txt; exit 1)
+	@build/uk_host > build/test-update.txt && echo "  CHECK updates (UpdateKit: versions, GitHub, Aminet, patterns, proxies) ok" || (cat build/test-update.txt; exit 1)
 
 test-igame: build/igame_host
 	@build/igame_host > build/test-igame.txt && echo "  CHECK iGame's list ok" || (cat build/test-igame.txt; exit 1)

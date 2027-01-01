@@ -1313,6 +1313,12 @@ int net_radio_mirrors(struct NetMirror *out, int max);  /* -1: not found (DNS) *
 void net_radio_server(const char *name);    /* the station-list server asked first; "" any */
 void net_bind_to(ULONG ip);     /* connections from this address; 0 the stack's choice */
 void net_use_https(BOOL on);    /* Settings > Networking > HTTPS (with AmiSSL): https: followed */
+/* Proxies (UpdateKit's uk_proxy.c): ENV:https_proxy, http_proxy, all_proxy
+ * and no_proxy as curl reads them; local addresses never through one.
+ * net_proxy_for: TRUE the proxy for a request to host (px), logged for who */
+struct UkProxy;
+BOOL net_proxy_for(BOOL tls, const char *host, struct UkProxy *px, const char *who);
+BOOL net_proxied(BOOL tls, const char *host);
 ULONG net_sigmask(void);
 
 /* radio.c: radio-browser.info's lists into pages */

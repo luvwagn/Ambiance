@@ -29,8 +29,14 @@
  * base for the library's inline calls. An https: stream (Settings >
  * Networking > HTTPS on, AmiSSL installed) goes through AmiSSL (tls.c),
  * which the process likewise opens for itself, the first time one plays.
+ *
+ * A proxy (net.c's net_proxy_for: ENV:https_proxy, http_proxy, all_proxy,
+ * no_proxy) is connected to in the server's stead, as net.c does: HTTPS
+ * and SOCKS tunnelled, plain HTTP asked of an HTTP proxy with the whole
+ * address. A Plex or Jellyfin server at home never goes through one.
  */
 #include "amb.h"
+#include "updatekit.h"
 #include "radiocsv.h"
 #include "zz9k.h"
 #include "tspack.h"
@@ -1263,7 +1269,9 @@ static BOOL split_url(const char *url, char *host, LONG hmax, UWORD *port, char 
     return TRUE;
 }
 
-static LONG connect_to(const char *host, UWORD port)
+static struct UkProxy st_px;        /* the connection's proxy (kind 0 none) */
+
+static LONG connect_to(const char *host, UWORD port, BOOL proxy)
 {
     struct hostent *h;
     struct sockaddr_in sa;
@@ -1271,7 +1279,8 @@ static LONG connect_to(const char *host, UWORD port)
     ULONG a = inet_addr((STRPTR)host);
     if (a == 0xFFFFFFFFUL) {
         if (!(h = gethostbyname((STRPTR)host)) || h->h_length != 4) {
-            fail(_("The station's server could not be found (DNS)"));
+            fail(proxy ? _("The proxy could not be found (DNS)")
+                       : _("The station's server could not be found (DNS)"));
             return -1;
         }
         memcpy(&a, h->h_addr_list[0], 4);
@@ -1288,16 +1297,56 @@ static LONG connect_to(const char *host, UWORD port)
     memcpy(&sa.sin_addr, &a, 4);
     if (connect(s, (struct sockaddr *)&sa, sizeof(sa)) < 0 && Errno() != EINPROGRESS) {
         CloseSocket(s);
-        fail(_("The station refused the connection"));
+        fail(proxy ? _("The proxy did not answer") : _("The station refused the connection"));
         return -1;
     }
     if (wait_sock(s, TRUE, CONNECT_S) <= 0 ||
         getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el) < 0 || e) {
         CloseSocket(s);
-        fail(st.quit ? _("Stopped") : _("The station did not answer"));
+        fail(st.quit ? _("Stopped") : proxy ? _("The proxy did not answer") : _("The station did not answer"));
         return -1;
     }
     return s;
+}
+
+/* the proxy's tunnel: sending and receiving before TLS */
+static int tun_send(void *io, void *b, int n)
+{
+    (void)io;
+    for (;;) {
+        LONG w;
+        if (wait_sock(st.sock, TRUE, READ_S) <= 0)
+            return -1;
+        w = send(st.sock, b, n, 0);
+        if (w < 0 && Errno() == EWOULDBLOCK)
+            continue;
+        return (int)w;
+    }
+}
+
+static int tun_recv(void *io, void *b, int n)
+{
+    (void)io;
+    for (;;) {
+        LONG r;
+        if (wait_sock(st.sock, FALSE, READ_S) <= 0)
+            return -1;
+        r = recv(st.sock, b, n, 0);
+        if (r < 0 && Errno() == EWOULDBLOCK)
+            continue;
+        return (int)r;
+    }
+}
+
+/* What follows GET: the path, or through an HTTP proxy (plain HTTP) the
+ * whole address; and the proxy's login for it ("" none). */
+static void st_target(const char *host, UWORD port, const char *path, char *out, LONG max, char *auth)
+{
+    auth[0] = 0;
+    if (UK_PROXY_FORWARDS(&st_px, secure_now))
+        uk_proxy_auth(&st_px, auth, 200);
+    if (!uk_proxy_request_line(&st_px, secure_now, host, port, path, out, (int)max))
+        amb_strlcpy(out, path, max);
 }
 
 /* The connection closed (its TLS first). */
@@ -1307,6 +1356,7 @@ static void sock_close(void)
         tls_free(&st_tls, st_ssl);
     st_ssl = NULL;
     secure_now = FALSE;
+    memset(&st_px, 0, sizeof(st_px));
     if (st.sock >= 0)
         CloseSocket(st.sock);
     st.sock = -1;
@@ -1317,8 +1367,21 @@ static BOOL sock_open(const char *host, UWORD port, BOOL secure)
 {
     char m[200];
     sock_close();
-    if ((st.sock = connect_to(host, port)) < 0)
+    if (net_proxy_for(secure, host, &st_px, st.finite ? "track" : "radio")) {
+        if ((st.sock = connect_to(st_px.host, (UWORD)st_px.port, TRUE)) < 0)
+            return FALSE;
+        if (!UK_PROXY_FORWARDS(&st_px, secure) &&
+            !uk_proxy_tunnel(&st_px, host, port, tun_send, tun_recv, NULL, m, sizeof(m))) {
+            char w[240];
+            sprintf(w, "%.60s: %.150s", host, m);
+            amb_log("radio: proxy", w);
+            sock_close();
+            fail(st.quit ? _("Stopped") : _("The connection through the proxy failed"));
+            return FALSE;
+        }
+    } else if ((st.sock = connect_to(host, port, FALSE)) < 0) {
         return FALSE;
+    }
     if (!secure)
         return TRUE;
     if (!tls_open(&st_tls, st_SocketBase)) {
@@ -1575,15 +1638,16 @@ void st_set_stop_url(const char *url)
  * failure not the stream's. */
 static void ping_url(const char *url)
 {
-    static char path[1024], req[1300];
-    char host[96], hdr[512], m[80];
+    static char path[1024], req[1700], target[1300];
+    char host[96], hdr[512], m[80], auth[200];
     UWORD port;
     LONG status = 0;
     if (!split_url(url, host, sizeof(host), &port, path, sizeof(path)))
         return;
     if (sock_open(host, port, !amb_strnicmp(url, "https:", 6))) {
+        st_target(host, port, path, target, sizeof(target), auth);
         sprintf(req, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: Ambiance/" AMB_VERSION
-                     "\r\nConnection: close\r\n\r\n", path, host);
+                     "\r\n%sConnection: close\r\n\r\n", target, host, auth);
         if (sock_send(req))
             status = read_headers(hdr, sizeof(hdr));
         sock_close();
@@ -1603,8 +1667,8 @@ static BOOL aac68k_ok;               /* else ambaac.library, fast enough here (a
 
 static BOOL open_stream(void)
 {
-    static char url[2048], path[2048], req[2600];
-    char host[96], hdr[2048], v[160], range[40];
+    static char url[2048], path[2048], req[3000], target[2300];
+    char host[96], hdr[2048], v[160], range[40], auth[200];
     UWORD port;
     int hop;
     amb_strlcpy(url, st.url, sizeof(url));
@@ -1653,10 +1717,11 @@ static BOOL open_stream(void)
             sprintf(range, "Range: bytes=%lu-\r\n", (unsigned long)st.range_from);
         else
             range[0] = 0;
+        st_target(host, port, path, target, sizeof(target), auth);
         sprintf(req,
                 "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: Ambiance/" AMB_VERSION
-                "\r\nAccept: */*\r\n%s%sConnection: close\r\n\r\n",
-                path, host, st.finite ? "" : "Icy-MetaData: 1\r\n", range);
+                "\r\nAccept: */*\r\n%s%s%sConnection: close\r\n\r\n",
+                target, host, st.finite ? "" : "Icy-MetaData: 1\r\n", range, auth);
         if (!sock_send(req)) {
             fail(st.quit ? "Stopped" : "The request could not be sent");
             return FALSE;

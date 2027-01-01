@@ -1371,7 +1371,7 @@ That track could not be played
 ; main.c:7331
 MSG_052FF533 (87029043//)
 The track could not be started there
-; main.c:7370 stream.c:1406
+; main.c:7370 stream.c:1469
 MSG_369379DB (915634651//)
 The station stopped sending
 ; main.c:7687
@@ -1494,7 +1494,7 @@ Nothing playing
 ; main.c:9791 plex.c:549 plex.c:573
 MSG_7A38DB91 (2050546577//)
 (no title)
-; main.c:9797 stream.c:1297 stream.c:1350
+; main.c:9797 stream.c:1306 stream.c:1379
 MSG_063F19EE (104798702//)
 Stopped
 ; main.c:9799 classic/classic.c:1914 classic/classic.c:2150
@@ -1602,7 +1602,7 @@ the server said %ld
 ; main.c:11194 video.c:270 classic/classic.c:732
 MSG_20C6E823 (549906467//)
 Not an MPEG video Ambiance can read
-; main.c:11314 net.c:680
+; main.c:11314 net.c:791
 MSG_1422F4A4 (337835172//)
 No Jellyfin server answered on this network
 ; main.c:11318 main.c:11359
@@ -1704,7 +1704,7 @@ No TCP/IP stack is running
 ; main.c:11981 main.c:12041
 MSG_6CE44B71 (1826900849//)
 The code ran out before it was entered: try again
-; main.c:11982 net.c:234 net.c:265
+; main.c:11982 net.c:311 net.c:342
 MSG_4641030F (1178665743//)
 The server did not answer
 ; main.c:11989
@@ -2073,7 +2073,7 @@ Not enough memory to mix this module
 ; mixplay.c:348 modplay.c:1125
 MSG_18986B07 (412642055//)
 Not a module Ambiance can play
-; mixplay.c:543 stream.c:1113
+; mixplay.c:543 stream.c:1119
 MSG_523F6D57 (1379888471//)
 AHI could not be opened (its Preferences: a mode?)
 ; mixplay.c:575
@@ -2139,64 +2139,73 @@ The audio channels are in use by another program
 ; modplay.c:1909
 MSG_2AC2E3CB (717415371//)
 Not a station's address
-; net.c:113
+; net.c:129
 MSG_415987C0 (1096386496//)
 radio-browser.info could not be found (DNS)
-; net.c:216 net.c:629 net.c:700
+; net.c:292 net.c:740 net.c:811
 MSG_34D70E8E (886509198//)
 No socket (is the TCP/IP stack running?)
-; net.c:228
+; net.c:304 net.c:310 stream.c:1300
+MSG_73B60E1A (1941311002//)
+The proxy did not answer
+; net.c:304
 MSG_6A2F5761 (1781487457//)
 The connection was refused
-; net.c:234 net.c:265 net.c:352
+; net.c:310 net.c:342 net.c:429
 MSG_262B09BC (640354748//)
 Cancelled
-; net.c:246 stream.c:1327
+; net.c:323 stream.c:1390
 MSG_11341467 (288625767//)
 HTTPS needs AmiSSL 5
-; net.c:253
+; net.c:330
 MSG_7C6F1E50 (2087657040//)
 Ambiance's certificates are missing (its Certs drawer)
-; net.c:269 stream.c:1345
+; net.c:346 stream.c:1408
 MSG_68A35804 (1755535364//)
 The secure connection failed
-; net.c:270
+; net.c:347
 MSG_487D4FD3 (1216171987//)
 The server's certificate was not accepted (is the Amiga's clock right?)
-; net.c:332
+; net.c:409
 MSG_24AC7706 (615282438//)
 The server sent it in chunks, which downloads do not take
-; net.c:337
+; net.c:414
 MSG_2A22BBA4 (706919332//)
 The file could not be written
-; net.c:352 net.c:401
+; net.c:429 net.c:478
 MSG_2ACCD57C (718067068//)
 The server stopped answering
-; net.c:368
+; net.c:445
 MSG_56B1E221 (1454498337//)
 The file could not be written (a full disk?)
-; net.c:376
+; net.c:453
 MSG_487CBFA7 (1216135079//)
 The download stopped short
-; net.c:783
+; net.c:645 stream.c:1282
+MSG_5F761E93 (1601576595//)
+The proxy could not be found (DNS)
+; net.c:659 stream.c:1379
+MSG_4F1971F7 (1327067639//)
+The connection through the proxy failed
+; net.c:894
 MSG_05C477DC (96761820//)
 No Plex server answered on this network
-; net.c:807 net.c:908
+; net.c:918 net.c:1019
 MSG_4A212D5E (1243688286//)
 That server could not be found (DNS)
-; net.c:813 net.c:949
+; net.c:924 net.c:1062
 MSG_515157E5 (1364285413//)
 The server answered %ld
-; net.c:888
+; net.c:999
 MSG_2FFE0C45 (805178437//)
 HTTPS is off (Settings > Networking)
-; net.c:933
+; net.c:1044
 MSG_68C8EB43 (1757997891//)
 The server only answers over HTTPS
-; net.c:938
+; net.c:1050
 MSG_563B6546 (1446733126//)
 The server sent us somewhere we cannot follow
-; net.c:1040
+; net.c:1153
 MSG_64F654D3 (1693865171//)
 The network process could not start
 ; nfo.c:513
@@ -2253,97 +2262,97 @@ MSG_54019F41 (1409392449//)
 ; songinfo.c:820
 MSG_07A36F34 (128151348//)
 Could not be read
-; stream.c:836
+; stream.c:842
 MSG_2F075EA3 (789012131//)
 AHI's Music unit uses UAE's driver, for emulators only: choose a Paula mode in AHI's Preferences
-; stream.c:1274
+; stream.c:1283
 MSG_59B9295C (1505306972//)
 The station's server could not be found (DNS)
-; stream.c:1291
+; stream.c:1300
 MSG_3708365D (923285085//)
 The station refused the connection
-; stream.c:1297 stream.c:1350
+; stream.c:1306 stream.c:1413
 MSG_7D8C9876 (2106366070//)
 The station did not answer
-; stream.c:1397 stream.c:2961 stream.c:3110
+; stream.c:1460 stream.c:3026 stream.c:3175
 MSG_2A3F28C9 (708782281//)
 The file could not be read
-; stream.c:1422
+; stream.c:1485
 MSG_4375E450 (1131799632//)
 The server stopped sending
-; stream.c:1422
+; stream.c:1485
 MSG_2919BAF1 (689552113//)
 The station closed the stream
-; stream.c:1622
+; stream.c:1686
 MSG_0761145C (123802716//)
 The file could not be opened
-; stream.c:1642
+; stream.c:1706
 MSG_294C1997 (692853143//)
 This station only streams over HTTPS: turn on Settings > Networking > HTTPS
-; stream.c:1646
+; stream.c:1710
 MSG_01A286D0 (27428560//)
 The station's address is not one Ambiance can follow
-; stream.c:1688
+; stream.c:1753
 MSG_65B74193 (1706508691//)
 %s answered %ld
-; stream.c:1688 stream.c:1739
+; stream.c:1753 stream.c:1804
 MSG_4163EE37 (1097068087//)
 The server
-; stream.c:1688 stream.c:1739
+; stream.c:1753 stream.c:1804
 MSG_3B0705F8 (990316024//)
 The station
-; stream.c:1724
+; stream.c:1789
 MSG_78E355BD (2028164541//)
 The station's playlist has no stream Ambiance can play
-; stream.c:1739
+; stream.c:1804
 MSG_47FA6F71 (1207594865//)
 %s sends %s, not MP3
-; stream.c:1746
+; stream.c:1811
 MSG_53CE943A (1406047290//)
 The station sent us on too many times
-; stream.c:2223
+; stream.c:2288
 MSG_5B0AAE77 (1527426679//)
 The stream could not be decoded
-; stream.c:2737
+; stream.c:2802
 MSG_37716B63 (930179939//)
 This Amiga's 680x0 is too slow for this AAC file
-; stream.c:2930
+; stream.c:2995
 MSG_10039953 (268671315//)
 Only music files on this Amiga play as WAV, AIFF or 8SVX
-; stream.c:2934
+; stream.c:2999
 MSG_2E5C4593 (777799059//)
 Not a kind of WAV, AIFF or 8SVX that Ambiance plays (compressed?)
-; stream.c:4399
+; stream.c:4464
 MSG_00ABC308 (11256584//)
 MPEG video by the CPU needs mpegv.library
-; stream.c:4477
+; stream.c:4542
 MSG_7BA5A883 (2074454147//)
 The file could not be read there
-; stream.c:6036
+; stream.c:6101
 MSG_52A6DB2B (1386666795//)
 The MHI driver could not be opened (Settings > Sound)
-; stream.c:6044
+; stream.c:6109
 MSG_74E4B952 (1961146706//)
 The MHI driver's decoder is in use, or not there
-; stream.c:6049
+; stream.c:6114
 MSG_166B781B (376141851//)
 Not enough memory for MHI's buffers
-; stream.c:6234
+; stream.c:6299
 MSG_2F19A1CE (790208974//)
 The track ended before its music began
-; stream.c:6266 stream.c:6285
+; stream.c:6331 stream.c:6350
 MSG_755A0080 (1968832640//)
 The track ended before that time
-; stream.c:6270 stream.c:6274 stream.c:6289
+; stream.c:6335 stream.c:6339 stream.c:6354
 MSG_1186B14C (294039884//)
 The stream does not look like MP3
-; stream.c:6479
+; stream.c:6544
 MSG_03D74A28 (64440872//)
 No signal free
-; stream.c:6586
+; stream.c:6651
 MSG_3AC77067 (986148967//)
 Not enough memory to play a station
-; stream.c:6608
+; stream.c:6673
 MSG_2ADCBED0 (719109840//)
 Could not start the background playback process
 ; unarc.c:81

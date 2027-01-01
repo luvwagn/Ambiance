@@ -2146,6 +2146,9 @@ radio-browser.info ei löytynyt (DNS)
 MSG_34D70E8E
 Ei socketia (onko TCP/IP-pino käynnissä?)
 ; No socket (is the TCP/IP stack running?)
+MSG_73B60E1A
+Välityspalvelin ei vastannut
+; The proxy did not answer
 MSG_6A2F5761
 Yhteys hylättiin
 ; The connection was refused
@@ -2179,6 +2182,12 @@ Tiedostoa ei voitu kirjoittaa (levy täynnä?)
 MSG_487CBFA7
 Lataus katkesi kesken
 ; The download stopped short
+MSG_5F761E93
+Välityspalvelinta ei löytynyt (DNS)
+; The proxy could not be found (DNS)
+MSG_4F1971F7
+Yhteys välityspalvelimen kautta epäonnistui
+; The connection through the proxy failed
 MSG_05C477DC
 Mikään Plex-palvelin ei vastannut tässä verkossa
 ; No Plex server answered on this network
