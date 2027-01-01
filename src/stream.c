@@ -1909,10 +1909,15 @@ static ULONG hook_func(register struct Hook *h __asm("a0"), register MPEGA_ACCES
     return (ULONG)-1;
 }
 
+/* The bytes skip_id3 read past. flacdec takes the file to start at FLAC's
+ * mark, so its offsets count from after them (flac_io adds them back). */
+static ULONG id3_len;
+
 /* A track's ID3v2 tag (its header says how long) read past. */
 static BOOL skip_id3(void)
 {
     ULONG left;
+    id3_len = 0;
     while (st.nb_len - st.nb_pos < 10)
         if (!net_more())
             return FALSE;
@@ -1923,6 +1928,7 @@ static BOOL skip_id3(void)
         left = 10 + (((ULONG)b[6] & 0x7F) << 21 | ((ULONG)b[7] & 0x7F) << 14 |
                      ((ULONG)b[8] & 0x7F) << 7 | ((ULONG)b[9] & 0x7F)) + ((b[5] & 0x10) ? 10 : 0);
     }
+    id3_len = left;
     while (left) {
         ULONG k = st.nb_len - st.nb_pos;
         if (!k) {
@@ -2279,15 +2285,18 @@ static ULONG flac_io(register struct Hook *h __asm("a0"), register struct FLACDe
     case FDIO_TELL:
         return st.fpos;
     case FDIO_SEEK: {
+        /* (flacdec's offsets start at FLAC's mark: an ID3v2 tag in front,
+         * id3_len bytes, is added for the file's own) */
         LONG to = m->fio_Length;
+        ULONG len = st.clen > id3_len ? st.clen - id3_len : 0;
         if (m->fio_Mode == OFFSET_CURRENT)
             to += (LONG)st.fpos;
         else if (m->fio_Mode == OFFSET_END) {
-            if (!st.clen)
+            if (!len)
                 return FALSE;               /* its length not known */
-            to += (LONG)st.clen;
+            to += (LONG)len;
         }
-        if (to < 0 || (st.clen && (ULONG)to > st.clen))
+        if (to < 0 || (len && (ULONG)to > len))
             return FALSE;
         if ((ULONG)to == st.fpos)
             return TRUE;
@@ -2297,7 +2306,7 @@ static ULONG flac_io(register struct Hook *h __asm("a0"), register struct FLACDe
         }
         if (st.fh) {
             /* a file here: moved in it */
-            if (Seek(st.fh, to, OFFSET_BEGINNING) < 0)
+            if (Seek(st.fh, to + (LONG)id3_len, OFFSET_BEGINNING) < 0)
                 return FALSE;
             st.nb_pos = st.nb_len = 0;
             st.eof = FALSE;
@@ -2311,7 +2320,7 @@ static ULONG flac_io(register struct Hook *h __asm("a0"), register struct FLACDe
             st.nb_pos = st.nb_len = 0;
             st.eof = FALSE;
             st.err[0] = 0;
-            st.range_from = (ULONG)to;
+            st.range_from = (ULONG)to + id3_len;
             if (!open_stream())
                 return FALSE;
             st.state = was;                 /* still playing, for the UI */
@@ -2411,7 +2420,8 @@ static void flac_play(void)
     memset(&fh, 0, sizeof(fh));
     fh.h_Entry = (HOOKFUNC)(APTR)flac_io;
     memset(&info, 0, sizeof(info));
-    st.fpos = st.range_from;
+    st.fpos = st.range_from;                /* (from FLAC's mark: an ID3v2 tag in front is
+                                             * left out of flacdec's offsets, flac_io) */
     if (!(dec = FLACDecOpen(&fh, &info))) {
         fail(st.err[0] ? st.err : "The track is not FLAC that flacdec.library can decode");
         goto out;
