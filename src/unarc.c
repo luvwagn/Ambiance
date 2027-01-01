@@ -20,6 +20,10 @@
 
 struct xadMasterBase *xadMasterBase;
 
+/* Called before each file unpacked (xadmaster.library's way), NULL none:
+ * the caller's spinner turning over a long archive. */
+void (*unarc_tick)(void);
+
 BOOL unarc_safe_name(const char *name)
 {
     if (!name || !name[0] || name[0] == '/' || strchr(name, ':') || strstr(name, "//"))
@@ -104,6 +108,8 @@ static BOOL xad_extract(const char *archive, const char *dest, char *why, LONG w
                 continue;
             }
             make_dirs(out);
+            if (unarc_tick)
+                unarc_tick();           /* (the caller's spinner: a file at a time) */
             e = xadFileUnArc(ai, XAD_ENTRYNUMBER, fi->xfi_EntryNumber, XAD_OUTFILENAME, (ULONG)out,
                              XAD_MAKEDIRECTORY, TRUE, XAD_OVERWRITE, TRUE, TAG_DONE);
             if (e != XADERR_OK) {

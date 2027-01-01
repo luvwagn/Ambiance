@@ -3253,8 +3253,12 @@ static void whd_done(struct NetJob *j)
         amb_log("whdload: downloaded", m);
         busy_begin();
         set_msg(_("Unpacking WHDLoad..."));
+        if (g.win)
+            gfx_present(&g);
+        unarc_tick = busy_dir_tick;
         ok = unarc_extract(WHD_ARCHIVE, WHD_DIR, why, sizeof(why)) &&
              whd_install_from(WHD_DIR, why, sizeof(why), done, sizeof(done));
+        unarc_tick = NULL;
         whd_cleanup();
         busy_end(TRUE);
         if (ok) {
@@ -3554,8 +3558,12 @@ static BOOL upd_done(struct NetJob *j)
                     (unsigned long)j->ms);
             amb_log("update: downloaded", m);
             busy_begin();
-            set_msg(_("Unpacking..."));
+            set_msg(_("Unpacking..."));     /* (shown now: it takes 40 s on an A3000) */
+            if (g.win)
+                gfx_present(&g);
+            unarc_tick = busy_dir_tick;     /* the spinner turning as the files come */
             ok = upd_unpack(why, sizeof(why));
+            unarc_tick = NULL;
             busy_end(TRUE);
             if (ok) {
                 upd.ready = TRUE;
@@ -3637,6 +3645,7 @@ static void upd_tick(void)
 {
     if (!upd.secs) {
         DeleteVar((CONST_STRPTR)UPD_WHERE_VAR, GVF_GLOBAL_ONLY);   /* (an install's, done) */
+        DeleteFile((CONST_STRPTR)UPD_SCRIPT);                      /* (its script too) */
         if (amb_log_path() &&
             GetVar((CONST_STRPTR)"Ambiance/TestUpdate", (STRPTR)upd.test, sizeof(upd.test),
                    GVF_GLOBAL_ONLY) > 0) {
