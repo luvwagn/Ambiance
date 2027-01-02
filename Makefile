@@ -753,10 +753,11 @@ test-mpga: $(MPGALIB) $(MPGALIB060)
 	@$(MAKE) --no-print-directory -C extras/mpga test
 
 # ambaac.library and ambaacfpu.library: AAC decoded by the 680x0 itself
-# (FAAD2 2.11.2, GPL; ambaudio's track reader) where it keeps up (aac68k.c
-# times them): an emulator's JIT, a PiStorm. ambaac.library is FAAD2's
-# fixed point (68020 and up), ambaacfpu.library its floating point (a
-# 68040 or 68060's FPU). Their own project (extras/aac68k, a git
+# (ambaudio's track reader) where it keeps up (aac68k.c times them): an
+# emulator's JIT, a PiStorm, a 68060 at 100 MHz. ambaac.library is FAAD2
+# 2.11.2's fixed point (GPL; 68020 and up), ambaacfpu.library libfaad3,
+# FAAC's decoder (LGPL-2.1; a 68040 or 68060's FPU); both are submodules
+# of aac.library, unchanged. Their own project (extras/aac68k, a git
 # submodule: github.com/luvwagn/aac.library, GPL-3: its source there, not
 # in the archive); built by its own Makefile, its test (the
 # fixtures against faad on the host, and through ambaac.library on a
@@ -765,7 +766,9 @@ AACLIB    = extras/aac68k/build/ambaac.library
 AACFPULIB = extras/aac68k/build/ambaacfpu.library
 AAC_DEPS  = $(wildcard extras/aac68k/src/*.c extras/aac68k/src/*.h extras/aac68k/src/*.s \
               extras/aac68k/src/port/*.h extras/aac68k/src/port/aar/*.h extras/aac68k/include/*/*.h \
-              extras/aac68k/third_party/faad2/libfaad/*.[ch]) extras/aac68k/Makefile
+              extras/aac68k/third_party/faad2/libfaad/*.[ch] \
+              extras/aac68k/third_party/faac/libfaad/*.[ch] extras/aac68k/third_party/faac/common/*.[ch]) \
+              extras/aac68k/Makefile
 $(AACLIB) $(AACFPULIB) &: $(AAC_DEPS)
 	@$(MAKE) --no-print-directory -C extras/aac68k build/ambaac.library build/ambaacfpu.library
 aaclib: $(AACLIB) $(AACFPULIB)
@@ -990,11 +993,13 @@ lha: $(TARGET) Ambiance.readme $(ICONS) docs/install.info docs/Install-Ambiance 
 	@# extras/mpga
 	@cp $(MPGALIB) $(MPGALIB060) $(LHA_DIR)/Libs/
 	@cp extras/mpga/LICENSE $(LHA_DIR)/Licences/ambmpega.library.txt
-	@# ambaac.library and ambaacfpu.library (AAC by the 680x0: FAAD2,
+	@# ambaac.library and ambaacfpu.library (AAC by the 680x0: FAAD2's
+	@# fixed point, GPL, and libfaad3, LGPL-2.1,
 	@# GPL; their source at github.com/luvwagn/aac.library), extras/aac68k
 	@cp $(AACLIB) $(AACFPULIB) $(LHA_DIR)/Libs/
 	@cp extras/aac68k/LICENSE $(LHA_DIR)/Licences/ambaac.library.txt
 	@cp extras/aac68k/third_party/faad2/COPYING $(LHA_DIR)/Licences/FAAD2.txt
+	@cp extras/aac68k/third_party/faac/COPYING $(LHA_DIR)/Licences/libfaad3.txt
 	@# mpegv.library (MPEG-1 and MPEG-2 by the CPU: libmpeg2, GPL-3; its source
 	@# at github.com/luvwagn/mpegv.library), extras/mpegv
 	@cp $(MPEGVLIB) $(LHA_DIR)/Libs/

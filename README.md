@@ -545,7 +545,8 @@ on in its own archive. AAC is decoded on a ZZ9000's ARM by `ambaudio.elf`
 (FAAD2 2.11.2, GPL; its source at
 [luvwagn/aarambaudio](https://github.com/luvwagn/aarambaudio)), run through
 the card's `aar.library` with AAR's MIT client (`extras/aar`, © BlitterStudio),
-or by the 680x0 through `ambaac.library` (the same FAAD2, GPL-3.0-or-later;
+or by the 680x0 through `ambaac.library` (the same FAAD2) or, with a 68040 or
+68060's FPU, `ambaacfpu.library` (libfaad3, FAAC's decoder, LGPL-2.1) (GPL-3.0-or-later;
 its source at [luvwagn/aac.library](https://github.com/luvwagn/aac.library)).
 [CREDITS.txt](CREDITS.txt) has the details.
 

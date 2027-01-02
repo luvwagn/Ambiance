@@ -579,9 +579,11 @@ AAC is decoded on a ZZ9000's ARM by Libs/ambaudio.elf: FAAD2 2.11.2
 github.com/luvwagn/aarambaudio (Licences/ambaudio.txt). It is run through
 the card's aar.library with AAR's client code (c) BlitterStudio, MIT
 (Licences/AAR.txt). Without a ZZ9000, AAC is decoded by the 680x0
-through Libs/ambaac.library and ambaacfpu.library: the same FAAD2
-(Licences/FAAD2.txt), GPL-3.0-or-later (Licences/ambaac.library.txt),
-their source at github.com/luvwagn/aac.library.
+through Libs/ambaac.library (the same FAAD2, Licences/FAAD2.txt) and
+ambaacfpu.library (libfaad3, FAAC's decoder, (c) Nils Schimmelmann and
+the FAAC authors, LGPL-2.1-or-later, Licences/libfaad3.txt), both
+GPL-3.0-or-later (Licences/ambaac.library.txt), their source at
+github.com/luvwagn/aac.library.
 
 Fonts: Pixelify Sans (c) The Pixelify Sans Project Authors, Galmuri
 (c) 2019-2025 Lee Minseo, Ark Pixel Font (c) 2021 TakWolf, Rubik
